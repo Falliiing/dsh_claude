@@ -1,6 +1,6 @@
-# Claude 桌面工作区（DSH_Claudedesktop）
+# dsh_claude
 
-DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0）：前端客户端、宿主侧实现与 Rust 原生内核已合并到本目录，**安装这一个插件即可**。提供 Claude 风格的桌面工作区：**Chat / Code 双模式**，覆盖会话、项目管理、文件审查、内嵌终端与浏览器、插件、定时任务和技能的完整流程。
+DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0）：前端客户端、宿主侧实现与 Rust 原生内核已合并到本目录，**安装这一个插件即可**。提供 Claude 风格的桌面工作区：**Chat / Code 双模式**，覆盖会话、项目管理、文件审查、内嵌终端与浏览器、插件、定时任务和技能的完整流程。插件名见 DSH 插件列表：**dsh_claude**。
 
 客户端复用宿主 React，不启动额外服务，不直接连接模型提供商，也不触碰原生文件系统或 shell——会话、模型、权限、上传、终端等全部通过 DSH 宿主通道完成。`src/plugin.tsx` 在 `shell.overlay` 注册默认桌面，并在 DSH 侧栏底栏和会话输入栏放置橙色星芒入口；`src/desktop.ts` 管理导航、草稿与本地偏好；`src/session.ts` 适配 DSH 的提交回执、附件、流式文本和工具结果。宿主侧（`packages/host`）注册 Read / Edit / Grep / Glob / Bash / Subagent 等工具与技能路由；原生内核（`crates/dsh-cc-core`）提供高性能检索、检查点快照与差异计算。
 
@@ -93,18 +93,18 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 
 ## 安装到 DSH
 
-本目录就是完整的插件包（`@dsh-external/claude-code`）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
+本目录就是完整的插件包（`@dsh-external/claude-code`，DSH 里显示为 **dsh_claude**）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
 
 源码托管在 GitHub，克隆后即可按下方任一方式装进 DSH：
 
 ```bash
-git clone https://github.com/Falliiing/DSH_Claudedesktop.git
+git clone https://github.com/Falliiing/dsh_claude.git
 ```
 
 仓库已包含构建好的 `client.js`、`packages/host/dist/` 与原生内核 `*.node`，因此克隆下来不用编译就能装（Windows x64）。
 
 ```
-DSH_Claudedesktop/
+dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容相同
 ├── package.json                 # 插件清单：name / main / dsh.client / engines
 ├── client.js                    # 前端构建产物（单文件 CJS，样式已内联）
 ├── icon.svg
@@ -123,13 +123,13 @@ DSH_Claudedesktop/
 
 ### 方式一：直接安装本目录（推荐）
 1. 确保根目录已有 `client.js`；没有就先执行 `npm.cmd ci` → `npm.cmd run build:plugin`。
-2. 打开 DSH 主窗口 → **插件** → **添加插件**，选择本地目录 `DSH_Claudedesktop`（直接包含 `package.json` 的那一层）。
+2. 打开 DSH 主窗口 → **插件** → **添加插件**，选择本地目录（克隆下来的 `dsh_claude`，或本机现有的 `DSH_Claudedesktop`，即直接包含 `package.json` 的那一层）。
 3. 确认添加并**启用**。插件声明了 `dsh.client.immediately: true`，启用后在窗口内立即加载，不需要浏览器或常驻开发服务器。
-4. 首次启用后主窗口默认打开浅色 Chat 首页；若没有自动进入，点 DSH 侧栏底部或会话输入栏的橙色星芒，或在 `Ctrl+,` → 桌面应用里检查启动方式。
+4. 启用后插件在 DSH 插件列表中的名字是 **dsh_claude**；主窗口默认打开浅色 Chat 首页，若没有自动进入，点 DSH 侧栏底部或会话输入栏的橙色星芒，或在 `Ctrl+,` → 桌面应用里检查启动方式。
 5. 以「本地链接」方式添加时不要移动或删除本目录——DSH 运行时直接引用它。
 
 ### 方式二：从纯净发布目录安装
-运行 `npm.cmd run bundle` 生成 `release/`（只含运行所需文件，不含源码、依赖与测试数据），在 DSH「添加插件」中选择 `DSH_Claudedesktop\release`。适合复制到其他机器或打包分发；发布压缩包解压后同样选择直接包含 `package.json` 的那一层。
+运行 `npm.cmd run bundle` 生成 `release/`（只含运行所需文件，不含源码、依赖与测试数据），在 DSH「添加插件」中选择项目里的 `release` 目录。适合复制到其他机器或打包分发；发布压缩包解压后同样选择直接包含 `package.json` 的那一层。
 
 ### 方式三：从源码完整重建
 全部链路都在本目录内完成，不再要求任何同级目录：

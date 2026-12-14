@@ -1,4 +1,4 @@
-# Claude 桌面工作区 · DeepSeek Harness 插件 0.6.0
+# dsh_claude · DeepSeek Harness 插件 0.6.0
 
 ## 0.6.0 工作区内操作
 

@@ -1,7 +1,7 @@
 {
   "name": "@dsh-external/claude-code",
   "version": "0.6.0",
-  "description": "DeepSeek Harness 的 Claude 桌面工作区，提供独立的 Chat、Code、项目导航和本地偏好设置。",
+  "description": "dsh_claude：DSH 的 Claude 风格桌面工作区插件，提供独立的 Chat、Code、项目导航和本地偏好设置。",
   "type": "module",
   "private": true,
   "main": "./packages/host/dist/index.js",
