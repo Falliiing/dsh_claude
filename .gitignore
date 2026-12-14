@@ -1,0 +1,12 @@
+node_modules/
+/dist/
+*.tsbuildinfo
+qa-libs/
+__pycache__/
+qa/screenshots/
+target/
+*.log
+release/
+.DS_Store
+.env
+*.token

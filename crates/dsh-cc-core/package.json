@@ -1,0 +1,25 @@
+{
+  "name": "@dsh-external/dsh-cc-core",
+  "version": "0.1.0",
+  "description": "DSH Claude Code 插件 Rust 原生性能内核（N-API）",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "license": "MIT",
+  "napi": {
+    "binaryName": "dsh-cc-core",
+    "targets": [
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "x86_64-pc-windows-gnu",
+      "x86_64-unknown-linux-gnu"
+    ]
+  },
+  "scripts": {
+    "build": "node ../../scripts/native.mjs build --release",
+    "build:debug": "node ../../scripts/native.mjs build"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.4.0"
+  }
+}

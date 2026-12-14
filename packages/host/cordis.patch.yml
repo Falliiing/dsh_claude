@@ -1,0 +1,7 @@
+# 客户端由同一包的 dsh.client 声明加载。工具审批沿用 DSH。
+- insert:
+    - id: claude-code-core
+      name: "@dsh-external/claude-code"
+      config:
+        enableNativeSearch: true
+        defaultPermissionMode: "default"

@@ -1,0 +1,67 @@
+dialog.file-editor[open] {
+  --editor-gap: 16px;
+  width: min(920px, 100vw - 32px);
+  height: min(780px, 100dvh - var(--dsh-frame-chrome-top,0px) - 64px);
+  max-height: calc(100dvh - var(--dsh-frame-chrome-top,0px) - 32px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px/20px var(--ui);
+}
+.editor-layout { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: auto; }
+.editor-heading, .editor-info, .editor-actions, .editor-confirm {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px var(--editor-gap);
+}
+.editor-heading { gap: 12px; border-bottom: 1px solid var(--line); }
+.editor-heading > svg { color: var(--muted); }
+.editor-identity { min-width: 0; flex: 1; }
+.editor-identity h2 { font: 500 16px/24px var(--ui); color: var(--ink); }
+.editor-path, .editor-status, .editor-info { font: 400 12px/16px var(--ui); color: var(--muted); }
+.editor-path { user-select: text; }
+.editor-dirty { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+.editor-dirty::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; }
+.editor-layout .editor-source, .editor-empty, .editor-loading {
+  display: block; flex: 1 1 auto; min-height: 120px; max-height: none; width: 100%; min-width: 0;
+  background: var(--canvas); color: var(--ink); padding: var(--editor-gap);
+}
+.editor-layout .editor-source {
+  font: 400 14px/20px var(--mono); font-variant-ligatures: none; border-radius: 0;
+  white-space: pre; tab-size: 4; overflow: auto; overscroll-behavior: contain;
+  user-select: text; resize: none; outline: none; caret-color: var(--ink);
+}
+.editor-layout .editor-source:focus-visible { box-shadow: inset 0 0 0 1px var(--focus); }
+.editor-layout .editor-source[readonly] { color: var(--muted); }
+.editor-empty, .editor-loading { display: flex; flex-direction: column; gap: 12px; color: var(--muted); overflow: auto; }
+.editor-empty { align-items: center; justify-content: safe center; text-align: center; }
+.editor-empty p { max-width: 56ch; overflow-wrap: anywhere; }
+.editor-loading i { display: block; background: var(--line); height: 12px; min-height: 12px; border-radius: 4px; }
+.editor-loading i:nth-of-type(1) { width: 35%; }
+.editor-loading i:nth-of-type(2) { width: 66%; }
+.editor-loading i:nth-of-type(3) { width: 82%; }
+.editor-loading i:nth-of-type(4) { width: 50%; }
+.editor-info { padding-block: 8px; justify-content: space-between; flex-wrap: wrap; font-variant-numeric: tabular-nums; background: var(--rail); border-block: 1px solid var(--line); }
+.editor-status { padding: 12px var(--editor-gap) 0; overflow-wrap: anywhere; max-height: 16dvh; overflow-y: auto; flex: none; user-select: text; }
+.editor-status p[role=alert], .editor-confirm .error { color: var(--danger); }
+.editor-actions, .editor-confirm { flex-wrap: wrap; gap: 4px; }
+.editor-confirm { gap: 8px; }
+.editor-confirm p { flex: 1 1 210px; }
+.editor-actions .primary, .editor-confirm .soft-button, .editor-actions .soft-button { padding: 8px 12px; min-height: 36px; font: 500 14px/20px var(--ui); }
+.editor-actions .primary { margin-left: 8px; }
+@keyframes claude-editor-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-reduce-motion=false] .editor-loading i { animation: claude-editor-pulse 1.8s cubic-bezier(.22,1,.36,1) infinite; }
+  .app[data-reduce-motion=false] .editor-loading i:nth-of-type(even) { animation-delay: .24s; }
+}
+@media (max-width: 600px) {
+  dialog.file-editor[open] { --editor-gap: 12px; width: calc(100vw - 16px); max-width: calc(100vw - 16px); height: calc(100dvh - var(--dsh-frame-chrome-top,0px) - 32px); }
+  .editor-heading { gap: 8px; }
+  .editor-heading > svg { display: none; }
+  .editor-layout .editor-source { font-size: 16px; line-height: 24px; }
+  .editor-actions { justify-content: end; }
+  .editor-actions .soft-button { margin-right: auto; }
+  .editor-actions .spacer { display: none; }
+  .editor-actions .primary, .editor-actions .soft-button { padding: 8px; font-size: 12px; margin-left: 0; }
+  .editor-confirm { justify-content: end; }
+  .editor-confirm p { flex-basis: 100%; }
+}

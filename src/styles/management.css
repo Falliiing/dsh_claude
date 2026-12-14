@@ -1,0 +1,72 @@
+.management-page { width:100%; min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; padding:clamp(24px,7vh,64px) var(--gap) 48px; }
+.manage-inner { width:min(820px,100%); margin-inline:auto; }
+.manage-inner > header,.manage-toolbar,.manage-tabs,.manage-actions,.manage-row-head,.manage-search,.manage-history > div,.manage-placeholder,.manage-notice,.manage-error,.manage-days { display:flex; align-items:center; gap:8px; min-width:0; }
+.manage-inner > header { margin:0 0 24px; flex-wrap:wrap; }
+.manage-inner h1 { font:450 33px/40px var(--display); letter-spacing:-.02em; }
+.manage-inner button { font-size:13px; }
+.manage-toolbar { justify-content:space-between; flex-wrap:wrap; padding:0 0 12px; border-bottom:1px solid var(--line); }
+.manage-tabs { flex-wrap:wrap; gap:3px; }
+.manage-tabs button,.manage-actions button,.manage-action,.manage-history button,.manage-more,.manage-error button { padding:6px 9px; min-height:32px; }
+.manage-tabs button { color:var(--muted); }
+.manage-tabs button[aria-pressed=true] { color:var(--ink); background:var(--soft); font-weight:550; }
+.manage-tabs small { color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.manage-search { flex:0 1 280px; padding:6px 10px; border:1px solid var(--edge); border-radius:9px; color:var(--muted); }
+.manage-search:focus-within { border-color:var(--focus); }
+.manage-search input { min-width:0; flex:1; width:100%; font:400 13px/20px var(--ui); color:var(--text); user-select:text; }
+.manage-search input:focus-visible { outline:none; }
+.manage-row { border-bottom:1px solid var(--line); }
+.manage-row .manage-row-head { width:100%; padding:15px 6px; gap:12px; justify-content:flex-start; border-radius:6px; text-align:left; }
+.manage-row-head > svg { color:var(--muted); }
+.manage-row-head[aria-expanded=true] { background:transparent; }
+.manage-row-head[aria-expanded=true] > svg:last-child { transform:rotate(90deg); }
+.manage-label { display:grid; flex:1; gap:3px; min-width:0; }
+.manage-label strong,.manage-label small { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.manage-label strong { font-size:14px; font-weight:550; color:var(--ink); }
+.manage-label small,.manage-status,.manage-details dt,.manage-history { font-size:12px; color:var(--muted); }
+.manage-status { flex:none; display:flex; align-items:center; gap:6px; }
+.manage-status::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--edge); }
+.manage-status[data-state=active]::before { background:light-dark(#1c8153,#8ddbad); }
+.manage-status[data-state=error] { color:var(--danger); }
+.manage-status[data-state=error]::before { background:var(--danger); }
+.manage-details { padding:0 8px 14px 37px; overflow-wrap:anywhere; user-select:text; font-size:13px; }
+.manage-details dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 14px; margin:0 0 10px; }
+.manage-details dd { margin:0; font:12px/20px var(--mono); white-space:pre-wrap; }
+.manage-details p { margin:6px 0; color:var(--muted); }
+.manage-details .manage-instructions { white-space:pre-wrap; background:var(--rail); border-radius:8px; padding:10px 12px; max-height:200px; overflow:auto; margin:0 0 14px; color:var(--text); }
+.manage-actions { flex-wrap:wrap; gap:5px; }
+.manage-actions button,.manage-action { border:1px solid var(--edge); border-radius:8px; }
+.manage-actions .manage-delete,.manage-actions .manage-delete:hover,.manage-error,.manage-details p.error,.manage-editor p.error,.manage-confirm p.error { color:var(--danger); }
+.manage-history { margin-top:10px; }
+.manage-history > div { justify-content:space-between; flex-wrap:wrap; }
+.manage-history button { padding-inline:2px; }
+.manage-more { margin-top:12px; }
+.manage-notice,.manage-error,.manage-placeholder { padding-block:16px; font-size:13px; overflow-wrap:anywhere; }
+.manage-notice span,.manage-error span { flex:1; }
+.manage-placeholder { justify-content:center; padding-block:52px; color:var(--muted); }
+dialog.manage-editor,dialog.manage-confirm { width:min(528px,100vw - 28px); padding:20px; max-height:calc(100dvh - var(--dsh-frame-chrome-top,0px) - 32px); }
+dialog.manage-confirm { width:min(440px,100vw - 28px); }
+.manage-editor fieldset { display:grid; padding:0; border:0; margin:12px 0 0; gap:14px; min-width:0; }
+.manage-editor label { display:grid; gap:5px; font-size:13px; font-weight:500; min-width:0; }
+.manage-editor :is(input,textarea,select) { width:100%; min-width:0; border:1px solid var(--edge); border-radius:8px; padding:8px 10px; font:400 14px/20px var(--ui); color:var(--ink); background:var(--canvas); user-select:text; }
+.manage-editor textarea { resize:vertical; max-height:30vh; min-height:68px; }
+.manage-when { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:10px; }
+.manage-days { gap:4px; }
+.manage-days button { flex:1; height:32px; color:var(--muted); border:1px solid var(--line); }
+.manage-days button[aria-pressed=true] { color:var(--surface); background:var(--ink); }
+.manage-confirm h2 { font-size:18px; line-height:1.45; font-weight:550; overflow-wrap:anywhere; }
+.manage-confirm p,.manage-editor p { font-size:13px; line-height:1.55; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
+.manage-confirm p { margin:12px 0; max-height:42vh; overflow:auto; }
+.manage-confirm .modal-actions,.manage-editor .modal-actions { justify-content:flex-end; gap:8px; margin-top:4px; }
+.manage-confirm .modal-actions button,.manage-editor .modal-actions button { padding:8px 12px; }
+.manage-confirm .manage-danger { background:var(--danger); color:var(--surface); }
+@media(max-width:860px){ .manage-search { flex:1 1 100%; } }
+@media(max-width:600px){
+  .manage-inner h1 { font-size:26px; line-height:32px; }
+  .manage-inner > header { margin-bottom:16px; gap:4px; }
+  .manage-inner > header .primary { padding:7px 9px; }
+  .manage-tabs button { padding:5px 7px; }
+  .manage-row .manage-row-head { padding:13px 2px; gap:7px; }
+  .manage-details { padding:0 3px 14px; }
+  .manage-when { grid-template-columns:minmax(0,1fr); }
+  dialog.manage-editor,dialog.manage-confirm { padding:16px; }
+}
