@@ -95,6 +95,14 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 
 本目录就是完整的插件包（`@dsh-external/claude-code`）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
 
+源码托管在 GitHub，克隆后即可按下方任一方式装进 DSH：
+
+```bash
+git clone https://github.com/Falliiing/DSH_Claudedesktop.git
+```
+
+仓库已包含构建好的 `client.js`、`packages/host/dist/` 与原生内核 `*.node`，因此克隆下来不用编译就能装（Windows x64）。
+
 ```
 DSH_Claudedesktop/
 ├── package.json                 # 插件清单：name / main / dsh.client / engines
