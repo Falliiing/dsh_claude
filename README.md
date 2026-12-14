@@ -6,6 +6,17 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 
 技术栈：React 19 · TypeScript · Vite 8 · marked · xterm · Phosphor Icons · Geist / Newsreader 字体 · Rust（N-API）。
 
+
+8888888888                888                    888                        888          
+888                       888                    888                        888          
+888                       888                    888                        888          
+8888888 888  888  .d8888b 888  888       .d8888b 888  8888b.  888  888  .d88888  .d88b.  
+888     888  888 d88P"    888 .88P      d88P"    888     "88b 888  888 d88" 888 d8P  Y8b 
+888     888  888 888      888888K       888      888 .d888888 888  888 888  888 88888888 
+888     Y88b 888 Y88b.    888 "88b      Y88b.    888 888  888 Y88b 888 Y88b 888 Y8b.     
+888      "Y88888  "Y8888P 888  888       "Y8888P 888 "Y888888  "Y88888  "Y88888  "Y8888  
+                                                                                                                                                                                  
+                                                                                     
 ## 安装到 DSH
 
 本目录就是完整的插件包（`@dsh-external/claude-code`，DSH 里显示为 **dsh_claude**）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
