@@ -6,6 +6,72 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 
 技术栈：React 19 · TypeScript · Vite 8 · marked · xterm · Phosphor Icons · Geist / Newsreader 字体 · Rust（N-API）。
 
+## 安装到 DSH
+
+本目录就是完整的插件包（`@dsh-external/claude-code`，DSH 里显示为 **dsh_claude**）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
+
+源码托管在 GitHub，克隆后即可按下方任一方式装进 DSH：
+
+```bash
+git clone https://github.com/Falliiing/dsh_claude.git
+```
+
+仓库已包含构建好的 `client.js`、`packages/host/dist/` 与原生内核 `*.node`，因此克隆下来不用编译就能装（Windows x64）。
+
+```
+dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容相同
+├── package.json                 # 插件清单：name / main / dsh.client / engines
+├── client.js                    # 前端构建产物（单文件 CJS，样式已内联）
+├── icon.svg
+├── locale/                      # en.json / zh.json
+├── licenses/
+├── packages/host/               # 宿主侧：dist/*.js + cordis.patch.yml（src 可重编译）
+├── crates/dsh-cc-core/          # Rust 原生内核：index.js + *.node（src 可重编译）
+├── src/                         # 前端源码（UI）
+└── release/                     # bundle 生成的纯净发布目录（分发用）
+```
+
+### 前置条件
+- DSH Desktop（Windows x64），按 DSH 0.3.0-rc.1 接口适配（清单里 `engines.dsh: ^0.3.0-rc.1`）。
+- Node `^22.19 || >=24`（仅源码构建需要）。
+- 宿主需提供 sessions、tools、fs、workingDirectory、sandboxPolicy 等服务；缺失的服务对应的功能会显示不可用。
+
+### 方式一：直接安装本目录（推荐）
+1. 确保根目录已有 `client.js`；没有就先执行 `npm.cmd ci` → `npm.cmd run build:plugin`。
+2. 打开 DSH 主窗口 → **插件** → **添加插件**，选择本地目录（克隆下来的 `dsh_claude`，或本机现有的 `DSH_Claudedesktop`，即直接包含 `package.json` 的那一层）。
+3. 确认添加并**启用**。插件声明了 `dsh.client.immediately: true`，启用后在窗口内立即加载，不需要浏览器或常驻开发服务器。
+4. 启用后插件在 DSH 插件列表中的名字是 **dsh_claude**；主窗口默认打开浅色 Chat 首页，若没有自动进入，点 DSH 侧栏底部或会话输入栏的橙色星芒，或在 `Ctrl+,` → 桌面应用里检查启动方式。
+5. 以「本地链接」方式添加时不要移动或删除本目录——DSH 运行时直接引用它。
+
+### 方式二：从纯净发布目录安装
+运行 `npm.cmd run bundle` 生成 `release/`（只含运行所需文件，不含源码、依赖与测试数据），在 DSH「添加插件」中选择项目里的 `release` 目录。适合复制到其他机器或打包分发；发布压缩包解压后同样选择直接包含 `package.json` 的那一层。
+
+### 方式三：从源码完整重建
+全部链路都在本目录内完成，不再要求任何同级目录：
+
+1. 准备 Node `^22.19 || >=24` 与 npm；重编译原生内核另需 Rust（Windows 用 MSVC 或 MinGW 工具链）。
+2. `npm.cmd ci` 安装依赖。前端与宿主使用各自独立的编译器：`typescript` 7 负责前端，`typescript-host`（npm 别名指向 TS 5.9）负责宿主，互不干扰。
+3. `npm.cmd run build` 一次跑完整链：`build:native`（Rust 内核）→ `build:ts`（宿主）→ `build:client`（前端单文件）→ `bundle`（发布目录）。原生内核与宿主 dist 已就绪时，只需 `npm.cmd run build:plugin` + `npm.cmd run bundle`。
+4. 在 DSH 插件页重新加载插件，或重启 DSH。
+
+`build-plugin.mjs` 会校验根清单 `name === "@dsh-external/claude-code"` 且 `exports["./client"] === "./client.js"`，通过后把产物写入根目录 `client.js`；`bundle.mjs` 会校验原生 `.node` 已构建，并拒绝写入被符号链接或重定向的路径。
+
+### 更新与卸载
+- 只改前端：`npm.cmd run build:plugin` → DSH 插件页重载；若安装的是 `release`，再执行 `npm.cmd run bundle`。
+- 改宿主 / 内核：`npm.cmd run build:ts` / `npm.cmd run build:native` → `npm.cmd run bundle` → 重启 DSH。
+- 卸载：DSH 插件页停用 / 移除；插件偏好可在设置 → 隐私 → 「在本机保存偏好设置」里清掉。卸载不会改动 DSH 自身的页面与布局偏好。
+
+### 安装排错
+
+| 现象 | 处理 |
+| --- | --- |
+| 插件页里选不到该目录 | 选到包含 `package.json` 的那一层；目录被移动或删除后重新添加 |
+| 启用后仍是 DSH 原生界面 | 点侧栏底部 / 输入栏的橙色星芒进入；再用 `Ctrl+,` → 桌面应用确认启动开关 |
+| 提示版本不兼容 | DSH 需 `^0.3.0-rc.1`，Node 需 `^22.19` 或 `>=24` |
+| 终端、检索、编辑不可用 | 原生内核 `crates/dsh-cc-core/*.node` 缺失或平台不符，执行 `npm.cmd run build:native` 重建 |
+| 操作只弹离线提示 | 打开的是 `dist/index.html` 离线预览，不是插件入口 |
+| 提示缺少 client.js | 先执行 `npm.cmd run build:plugin` 生成前端产物 |
+
 ## 功能总览
 
 ### 会话与消息
@@ -91,71 +157,6 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 | Esc | 关闭内嵌视图 / 检查面板（弹窗自行处理） |
 | Enter / Shift + Enter | 发送 / 换行（可在设置中改为 Ctrl/Cmd+Enter 发送） |
 
-## 安装到 DSH
-
-本目录就是完整的插件包（`@dsh-external/claude-code`，DSH 里显示为 **dsh_claude**）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
-
-源码托管在 GitHub，克隆后即可按下方任一方式装进 DSH：
-
-```bash
-git clone https://github.com/Falliiing/dsh_claude.git
-```
-
-仓库已包含构建好的 `client.js`、`packages/host/dist/` 与原生内核 `*.node`，因此克隆下来不用编译就能装（Windows x64）。
-
-```
-dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容相同
-├── package.json                 # 插件清单：name / main / dsh.client / engines
-├── client.js                    # 前端构建产物（单文件 CJS，样式已内联）
-├── icon.svg
-├── locale/                      # en.json / zh.json
-├── licenses/
-├── packages/host/               # 宿主侧：dist/*.js + cordis.patch.yml（src 可重编译）
-├── crates/dsh-cc-core/          # Rust 原生内核：index.js + *.node（src 可重编译）
-├── src/                         # 前端源码（UI）
-└── release/                     # bundle 生成的纯净发布目录（分发用）
-```
-
-### 前置条件
-- DSH Desktop（Windows x64），按 DSH 0.3.0-rc.1 接口适配（清单里 `engines.dsh: ^0.3.0-rc.1`）。
-- Node `^22.19 || >=24`（仅源码构建需要）。
-- 宿主需提供 sessions、tools、fs、workingDirectory、sandboxPolicy 等服务；缺失的服务对应的功能会显示不可用。
-
-### 方式一：直接安装本目录（推荐）
-1. 确保根目录已有 `client.js`；没有就先执行 `npm.cmd ci` → `npm.cmd run build:plugin`。
-2. 打开 DSH 主窗口 → **插件** → **添加插件**，选择本地目录（克隆下来的 `dsh_claude`，或本机现有的 `DSH_Claudedesktop`，即直接包含 `package.json` 的那一层）。
-3. 确认添加并**启用**。插件声明了 `dsh.client.immediately: true`，启用后在窗口内立即加载，不需要浏览器或常驻开发服务器。
-4. 启用后插件在 DSH 插件列表中的名字是 **dsh_claude**；主窗口默认打开浅色 Chat 首页，若没有自动进入，点 DSH 侧栏底部或会话输入栏的橙色星芒，或在 `Ctrl+,` → 桌面应用里检查启动方式。
-5. 以「本地链接」方式添加时不要移动或删除本目录——DSH 运行时直接引用它。
-
-### 方式二：从纯净发布目录安装
-运行 `npm.cmd run bundle` 生成 `release/`（只含运行所需文件，不含源码、依赖与测试数据），在 DSH「添加插件」中选择项目里的 `release` 目录。适合复制到其他机器或打包分发；发布压缩包解压后同样选择直接包含 `package.json` 的那一层。
-
-### 方式三：从源码完整重建
-全部链路都在本目录内完成，不再要求任何同级目录：
-
-1. 准备 Node `^22.19 || >=24` 与 npm；重编译原生内核另需 Rust（Windows 用 MSVC 或 MinGW 工具链）。
-2. `npm.cmd ci` 安装依赖。前端与宿主使用各自独立的编译器：`typescript` 7 负责前端，`typescript-host`（npm 别名指向 TS 5.9）负责宿主，互不干扰。
-3. `npm.cmd run build` 一次跑完整链：`build:native`（Rust 内核）→ `build:ts`（宿主）→ `build:client`（前端单文件）→ `bundle`（发布目录）。原生内核与宿主 dist 已就绪时，只需 `npm.cmd run build:plugin` + `npm.cmd run bundle`。
-4. 在 DSH 插件页重新加载插件，或重启 DSH。
-
-`build-plugin.mjs` 会校验根清单 `name === "@dsh-external/claude-code"` 且 `exports["./client"] === "./client.js"`，通过后把产物写入根目录 `client.js`；`bundle.mjs` 会校验原生 `.node` 已构建，并拒绝写入被符号链接或重定向的路径。
-
-### 更新与卸载
-- 只改前端：`npm.cmd run build:plugin` → DSH 插件页重载；若安装的是 `release`，再执行 `npm.cmd run bundle`。
-- 改宿主 / 内核：`npm.cmd run build:ts` / `npm.cmd run build:native` → `npm.cmd run bundle` → 重启 DSH。
-- 卸载：DSH 插件页停用 / 移除；插件偏好可在设置 → 隐私 → 「在本机保存偏好设置」里清掉。卸载不会改动 DSH 自身的页面与布局偏好。
-
-### 安装排错
-
-| 现象 | 处理 |
-| --- | --- |
-| 插件页里选不到该目录 | 选到包含 `package.json` 的那一层；目录被移动或删除后重新添加 |
-| 启用后仍是 DSH 原生界面 | 点侧栏底部 / 输入栏的橙色星芒进入；再用 `Ctrl+,` → 桌面应用确认启动开关 |
-| 提示版本不兼容 | DSH 需 `^0.3.0-rc.1`，Node 需 `^22.19` 或 `>=24` |
-| 终端、检索、编辑不可用 | 原生内核 `crates/dsh-cc-core/*.node` 缺失或平台不符，执行 `npm.cmd run build:native` 重建 |
-| 操作只弹离线提示 | 打开的是 `dist/index.html` 离线预览，不是插件入口 |
-| 提示缺少 client.js | 先执行 `npm.cmd run build:plugin` 生成前端产物 |
 
 ## 工作流
 
