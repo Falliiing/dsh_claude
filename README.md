@@ -5,18 +5,7 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 客户端复用宿主 React，不启动额外服务，不直接连接模型提供商，也不触碰原生文件系统或 shell——会话、模型、权限、上传、终端等全部通过 DSH 宿主通道完成。`src/plugin.tsx` 在 `shell.overlay` 注册默认桌面，并在 DSH 侧栏底栏和会话输入栏放置橙色星芒入口；`src/desktop.ts` 管理导航、草稿与本地偏好；`src/session.ts` 适配 DSH 的提交回执、附件、流式文本和工具结果。宿主侧（`packages/host`）注册 Read / Edit / Grep / Glob / Bash / Subagent 等工具与技能路由；原生内核（`crates/dsh-cc-core`）提供高性能检索、检查点快照与差异计算。
 
 技术栈：React 19 · TypeScript · Vite 8 · marked · xterm · Phosphor Icons · Geist / Newsreader 字体 · Rust（N-API）。
-
-
-8888888888                888                    888                        888          
-888                       888                    888                        888          
-888                       888                    888                        888          
-8888888 888  888  .d8888b 888  888       .d8888b 888  8888b.  888  888  .d88888  .d88b.  
-888     888  888 d88P"    888 .88P      d88P"    888     "88b 888  888 d88" 888 d8P  Y8b 
-888     888  888 888      888888K       888      888 .d888888 888  888 888  888 88888888 
-888     Y88b 888 Y88b.    888 "88b      Y88b.    888 888  888 Y88b 888 Y88b 888 Y8b.     
-888      "Y88888  "Y8888P 888  888       "Y8888P 888 "Y888888  "Y88888  "Y88888  "Y8888  
-                                                                                                                                                                                  
-                                                                                     
+                                      
 ## 安装到 DSH
 
 本目录就是完整的插件包（`@dsh-external/claude-code`，DSH 里显示为 **dsh_claude**）：根目录 `package.json` 即插件清单，DSH 可直接加载，无需再保留第二个后端目录。
