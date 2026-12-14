@@ -22,7 +22,9 @@ function mount(options = {}) {
         assert.equal(expected.version, file.version);
         signal.throwIfAborted();
         const before = file.text;
-        file.text = before.replace(edit.oldString, edit.newString);
+        file.text = edit.replaceAll
+          ? before.split(edit.oldString).join(edit.newString)
+          : before.replace(edit.oldString, edit.newString);
         file.version += 'x';
         return { before, after: file.text, version: file.version };
       },
@@ -78,6 +80,22 @@ test('read, stale guard, read-only refusal and disposal are session scoped', asy
   listeners.get('session/disposed')({id: 'one'});
   await assert.rejects(call('Edit', edit), /not been read/);
   await assert.rejects(call('Read', {filePath: 'file', limit: -1}), /integer/);
+});
+
+test('edit reports line changes from actual snapshots instead of match counts', async () => {
+  async function edit(text, oldStr, newStr, replaceAll = false) {
+    const fixture = mount();
+    fixture.file.text = text;
+    await fixture.call('Read', {filePath: 'file'});
+    return fixture.call('Edit', {filePath: 'file', oldStr, newStr, replaceAll});
+  }
+
+  assert.deepEqual(await edit('token and token\r\n', 'token', 'value', true),
+    {path: 'file', added: 1, removed: 1});
+  assert.deepEqual(await edit('alpha\r\n', 'alpha', 'alpha\r\nbeta'),
+    {path: 'file', added: 1, removed: 0});
+  assert.deepEqual(await edit('alpha\r\nbeta\r\n', 'alpha\r\nbeta', 'alpha'),
+    {path: 'file', added: 0, removed: 1});
 });
 
 test('workspace-write checks canonical roots and honors only explicitly granted extras', async () => {

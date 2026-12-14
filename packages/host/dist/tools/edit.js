@@ -1,6 +1,58 @@
 import { checkWriteTarget, fileCallContext, requireObject, requireString, resolveSandboxPolicy, } from './runtime.js';
-function countLines(value) {
-    return value.length === 0 ? 0 : value.split('\n').length;
+function splitLines(value) {
+    if (!value)
+        return [];
+    const lines = value.split(/\r\n|[\n\r]/);
+    if (/(?:\r\n|[\n\r])$/.test(value))
+        lines.pop();
+    return lines;
+}
+/** Count the minimal line-based edit between the actual file snapshots. */
+function countLineChanges(before, after) {
+    const oldLines = splitLines(before);
+    const newLines = splitLines(after);
+    let oldStart = 0;
+    let newStart = 0;
+    while (oldStart < oldLines.length && newStart < newLines.length && oldLines[oldStart] === newLines[newStart]) {
+        oldStart++;
+        newStart++;
+    }
+    let oldEnd = oldLines.length;
+    let newEnd = newLines.length;
+    while (oldEnd > oldStart && newEnd > newStart && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const oldCount = oldEnd - oldStart;
+    const newCount = newEnd - newStart;
+    if (oldCount === 0)
+        return { added: newCount, removed: 0 };
+    if (newCount === 0)
+        return { added: 0, removed: oldCount };
+    // Myers' algorithm: d is the minimal number of inserted plus deleted lines.
+    // Together with the line-count delta, that determines each side's total without a backtrack matrix.
+    const max = oldCount + newCount;
+    const offset = max;
+    const furthest = new Array(2 * max + 2).fill(-1);
+    furthest[offset + 1] = 0;
+    for (let d = 0; d <= max; d++) {
+        for (let diagonal = -d; diagonal <= d; diagonal += 2) {
+            const index = offset + diagonal;
+            let x = diagonal === -d || (diagonal !== d && furthest[index - 1] < furthest[index + 1])
+                ? furthest[index + 1]
+                : furthest[index - 1] + 1;
+            let y = x - diagonal;
+            while (x < oldCount && y < newCount && oldLines[oldStart + x] === newLines[newStart + y]) {
+                x++;
+                y++;
+            }
+            furthest[index] = x;
+            if (x >= oldCount && y >= newCount) {
+                return { added: (d + newCount - oldCount) / 2, removed: (d + oldCount - newCount) / 2 };
+            }
+        }
+    }
+    throw new Error('Edit: failed to calculate line changes');
 }
 export function createEditTool(ctx, state) {
     return {
@@ -73,11 +125,9 @@ export function createEditTool(ctx, state) {
             exec.signal.throwIfAborted();
             state.recordRead(session.id, target.targetKey, outcome.version);
             ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec);
-            const matches = args.replaceAll ? outcome.before.split(oldStr.replaceAll('\r\n', '\n')).length - 1 : 1;
             return {
                 path: target.displayPath,
-                added: matches * countLines(newStr),
-                removed: matches * countLines(oldStr),
+                ...countLineChanges(outcome.before, outcome.after),
             };
         },
     };

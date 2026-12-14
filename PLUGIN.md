@@ -48,7 +48,7 @@ Code 输入栏左下角的「本地计算机」菜单可查看工作目录、使
 
 ## 运行条件
 
-本次发布面向 Windows x64，按 DSH 0.3.0-rc.1 的接口适配。浏览器端复用 DSH 的 React，通过 `shell.overlay`、`conversation.input.left` 和 `sidebar.footer.action` 注册。宿主可独立加载，无需浏览器、终端界面或常驻开发服务器。宿主需要 tools、sessions、fs、workingDirectory 和 sandboxPolicy 服务。其他平台需重新构建相应原生模块。
+本次发布以 DSH 0.3.0-rc.1 的服务接口为基线，清单要求 DSH `>=0.3.0-rc.1`，不再把兼容范围锁定在 RC 系列。浏览器端复用 DSH 的 React，通过 `shell.overlay`、`conversation.input.left` 和 `sidebar.footer.action` 注册。宿主可独立加载，无需浏览器、终端界面或常驻开发服务器。宿主需要 tools、sessions、fs、workingDirectory 和 sandboxPolicy 服务。预编译内核仅含 Windows x64；其他平台可直接使用 DSH 内置检索回退，只有调用 Rust 专属 API 时才需重新构建相应原生模块。
 
 - `Read` 和 `Edit` 通过 DSH 文件服务执行。先在同一会话调用 `Read`，外部改动后须重读。
 - `Grep`、`Glob` 使用当前本地工作区的 Rust 检索。未加载内核时跳过注册，原有 DSH 工具保留。`Bash` 和 `Subagent` 只在相关服务可用时提供。
@@ -57,16 +57,16 @@ Code 输入栏左下角的「本地计算机」菜单可查看工作目录、使
 
 ## 从源码重建
 
-两个源码目录 `Claude` 和 `DSH_Claude` 保持同级。需要 Node.js 24、npm、pnpm 10.25.0 和 Rust。Windows 可用 MinGW 或 MSVC 工具链。已构建的 `release` 无需安装开发依赖。
+全部源码和构建脚本都在本目录，不需要其他同级目录，也不使用 pnpm。需要 Node `^22.19 || >=24` 与 npm；完整重建原生内核另需 Rust（Windows 可用 MinGW 或 MSVC 工具链）。已构建的 `release` 无需安装开发依赖。
 
-在 `DSH_Claude` 根目录运行以下命令。
+在本目录运行以下命令（非 Windows 平台将 `npm.cmd` 换成 `npm`）。
 
 ```powershell
-npm.cmd --prefix ../Claude ci
-pnpm install --frozen-lockfile
+npm.cmd ci
 npm.cmd run build
-npm.cmd run typecheck
-npm.cmd test
+npm.cmd run test:all
 ```
+
+`build` 会依次构建 Rust 内核、宿主 TypeScript、前端单文件和 `release`。不需要 Rust 专属 API 时，可执行 `npm.cmd run build:ts`、`npm.cmd run build:client`、`npm.cmd run bundle` 生成回退包；`bundle` 会收集内核目录中已有的全部平台二进制，缺少匹配当前平台的内核时使用 DSH 内置检索。
 
 `npm.cmd run bundle` 仅重新整理已编译的发布文件。宿主集成测试脚本 `scripts/verify-dsh.cjs` 由 DSH Desktop 自带的 Electron 以 Node 模式运行，依赖 `DSH_INSTALL_DIR`，不安装插件或调用付费模型。测试在自己的临时目录中运行并清理。

@@ -1,6 +1,7 @@
 //! 极速检索与 `@` 文件模糊索引（技术文档 §3.1.1）。
 //!
-//! - `fast_glob` / `fast_grep`：基于 `ignore`（ripgrep 同源）并行遍历，
+//! - `fast_glob` / `fast_grep`：基于 `ignore`（ripgrep 同源）串行遍历，
+//!   在 Tokio 工作线程中执行以避免阻塞 Node.js 主循环，
 //!   自动遵守 `.gitignore` / `.dshignore` / 隐藏文件规则；
 //! - `rebuild_file_index` + `fuzzy_match_files`：工作区文件路径内存索引 +
 //!   `nucleo`（Helix 同款）亚毫秒级模糊匹配，供前端 `@` 补全使用。

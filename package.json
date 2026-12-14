@@ -24,7 +24,7 @@
     "crates/dsh-cc-core/*.node"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.1",
+    "dsh": ">=0.3.0-rc.1",
     "node": "^22.19 || >=24"
   },
   "dsh": {

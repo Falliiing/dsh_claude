@@ -16,7 +16,7 @@ DeepSeek Harness（DSH）的完整插件（`@dsh-external/claude-code`，v0.6.0�
 git clone https://github.com/Falliiing/dsh_claude.git
 ```
 
-仓库已包含构建好的 `client.js`、`packages/host/dist/` 与原生内核 `*.node`，因此克隆下来不用编译就能装（Windows x64）。
+仓库已包含构建好的 `client.js`、`packages/host/dist/` 与 Windows x64 原生内核，Windows x64 克隆后不用编译就能装。其他平台也可直接安装：`Grep` / `Glob` 会回退到 DSH 内置检索；只有需要 Rust 索引、快照、原子替换和帧差分等原生 API 时，才需构建当前平台的内核。
 
 ```
 dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容相同
@@ -32,7 +32,7 @@ dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容
 ```
 
 ### 前置条件
-- DSH Desktop（Windows x64），按 DSH 0.3.0-rc.1 接口适配（清单里 `engines.dsh: ^0.3.0-rc.1`）。
+- DSH Desktop `>=0.3.0-rc.1`（清单里 `engines.dsh: >=0.3.0-rc.1`）。以 0.3.0-rc.1 的服务接口为基线，不再用 `^` 把版本限制在 RC 系列；后续宿主按实际服务能力启用或降级功能。
 - Node `^22.19 || >=24`（仅源码构建需要）。
 - 宿主需提供 sessions、tools、fs、workingDirectory、sandboxPolicy 等服务；缺失的服务对应的功能会显示不可用。
 
@@ -54,7 +54,7 @@ dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容
 3. `npm.cmd run build` 一次跑完整链：`build:native`（Rust 内核）→ `build:ts`（宿主）→ `build:client`（前端单文件）→ `bundle`（发布目录）。原生内核与宿主 dist 已就绪时，只需 `npm.cmd run build:plugin` + `npm.cmd run bundle`。
 4. 在 DSH 插件页重新加载插件，或重启 DSH。
 
-`build-plugin.mjs` 会校验根清单 `name === "@dsh-external/claude-code"` 且 `exports["./client"] === "./client.js"`，通过后把产物写入根目录 `client.js`；`bundle.mjs` 会校验原生 `.node` 已构建，并拒绝写入被符号链接或重定向的路径。
+`build-plugin.mjs` 会校验根清单 `name === "@dsh-external/claude-code"` 且 `exports["./client"] === "./client.js"`，通过后把产物写入根目录 `client.js`；`bundle.mjs` 会收集内核目录中的全部平台 `.node`，没有匹配当前平台的二进制时仍可生成使用 DSH 检索回退的发布包，并拒绝写入被符号链接或重定向的路径。
 
 ### 更新与卸载
 - 只改前端：`npm.cmd run build:plugin` → DSH 插件页重载；若安装的是 `release`，再执行 `npm.cmd run bundle`。
@@ -67,8 +67,9 @@ dsh_claude/                      # 本机目录名为 DSH_Claudedesktop，内容
 | --- | --- |
 | 插件页里选不到该目录 | 选到包含 `package.json` 的那一层；目录被移动或删除后重新添加 |
 | 启用后仍是 DSH 原生界面 | 点侧栏底部 / 输入栏的橙色星芒进入；再用 `Ctrl+,` → 桌面应用确认启动开关 |
-| 提示版本不兼容 | DSH 需 `^0.3.0-rc.1`，Node 需 `^22.19` 或 `>=24` |
-| 终端、检索、编辑不可用 | 原生内核 `crates/dsh-cc-core/*.node` 缺失或平台不符，执行 `npm.cmd run build:native` 重建 |
+| 提示版本不兼容 | DSH 需 `>=0.3.0-rc.1`，Node 需 `^22.19` 或 `>=24` |
+| 原生检索或原生 API 不可用 | 检查 `crates/dsh-cc-core/*.node` 是否匹配当前平台；普通检索可继续使用 DSH 内置工具，需要原生能力时执行 `npm run build:native`（Windows 为 `npm.cmd run build:native`） |
+| 终端或编辑不可用 | 检查 DSH 的 shell、fs、sandboxPolicy 服务和会话权限；这些功能不依赖 Rust 内核 |
 | 操作只弹离线提示 | 打开的是 `dist/index.html` 离线预览，不是插件入口 |
 | 提示缺少 client.js | 先执行 `npm.cmd run build:plugin` 生成前端产物 |
 

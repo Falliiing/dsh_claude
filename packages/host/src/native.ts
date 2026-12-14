@@ -32,6 +32,11 @@ export function loadNative(): NativeCore | null {
 
 export function requireNative(): NativeCore {
   const core = loadNative();
-  if (!core) throw new Error('请先执行 pnpm run build:native 构建原生模块。', { cause: lastError });
+  if (!core) {
+    throw new Error(
+      `当前平台 ${process.platform}-${process.arch} 没有可用的原生内核；请执行 npm run build:native 构建。`,
+      { cause: lastError },
+    );
+  }
   return core;
 }
