@@ -1,0 +1,55 @@
+/* The existing React lifetimes drive entrances. No exit delay, snapshots or permanent layers. */
+@keyframes dsc-select { from { opacity: .3; transform: scaleY(.3); } }
+@keyframes dsc-fade { from { opacity: .68; } }
+@keyframes dsc-rise { from { opacity: .6; transform: translateY(5px); } }
+@keyframes dsc-left { from { opacity: .6; transform: translateX(-8px); } }
+@keyframes dsc-right { from { opacity: .6; transform: translateX(8px); } }
+@keyframes dsc-open { from { opacity: .35; transform: translateY(4px) scale(.99); } }
+@keyframes dsc-mask { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-reduce-motion=false] {
+    --nav-ease: cubic-bezier(.22, 1, .36, 1);
+    --nav-time: 175ms;
+  }
+
+  /* Move one plate underneath the two stationary, immediately clickable buttons. */
+  .app[data-reduce-motion=false] .modes::before { transition: transform 200ms var(--nav-ease); }
+  .app[data-reduce-motion=false] :is(.nav-item, .settings-group button, .inspect-toggle, .inspector > nav button,
+    .library-tabs button, .manage-tabs button, .segmented button, .window-nav .icon-button, .switch) {
+    transition: color 110ms ease-out, background-color 110ms ease-out, border-color 110ms ease-out;
+  }
+  .app[data-reduce-motion=false] :is(.nav-item, .settings-group button)[aria-current]::before {
+    animation: dsc-select var(--nav-time) var(--nav-ease);
+  }
+  .app[data-reduce-motion=false] :is(.recents-head > svg, .manage-row-head > svg:last-child, .manage-package-head > svg:last-child) {
+    transition: transform var(--nav-time) var(--nav-ease);
+  }
+
+  /* Hosts for viewport-positioned menus must never become transformed containing blocks. */
+  .app[data-reduce-motion=false] :is(.sidebar, .thread-shell, .composer, .environment-stack, .localdb-host,
+    .collection, .management-page, .skills-page) { animation: dsc-fade 145ms ease-out; }
+  .app[data-reduce-motion=false] :is(.welcome > h1, .session-title, .settings-pane, .inspect-body,
+    .collection > section > header, .manage-inner > header, .skills-heading) {
+    animation: dsc-rise var(--nav-time) var(--nav-ease);
+  }
+  .app.chat[data-reduce-motion=false] .welcome > h1 { animation-name: dsc-left; }
+  .app.code[data-reduce-motion=false] .pixel-mark { animation: dsc-right var(--nav-time) var(--nav-ease); }
+  /* Collection and Management can change pages without remounting their headers. */
+  .app[data-reduce-motion=false][data-view=artifacts] .collection > section > header,
+  .app[data-reduce-motion=false][data-view=schedules] .manage-inner > header { animation-name: dsc-right; }
+  .app[data-reduce-motion=false][data-view=history] .collection > section > header { animation-name: dsc-left; }
+  .app[data-reduce-motion=false][data-view=help] .collection > section > header { animation-name: dsc-fade; }
+
+  .app[data-reduce-motion=false] dialog[data-anchored=true][open] { animation: dsc-fade 100ms ease-out; }
+  .app[data-reduce-motion=false] dialog[data-anchored=false][open]:not(.drawer, .inspector, .machine-dialog, .image-lightbox) {
+    animation: dsc-open var(--nav-time) var(--nav-ease);
+  }
+  .app[data-reduce-motion=false] dialog[data-anchored][open]::backdrop { animation: dsc-mask 140ms ease-out; }
+  .app[data-reduce-motion=false] .drawer[open] { animation: dsc-left var(--nav-time) var(--nav-ease); }
+  /* A second tap can open a fixed menu before the drawer has settled. */
+  .app[data-reduce-motion=false] .drawer[open]:has(dialog[data-anchored=true][open]) { animation-duration: 0s; }
+  .app[data-reduce-motion=false] :is(aside.inspector, .inspector-drawer[open], .embedded-dock) {
+    animation: dsc-right var(--nav-time) var(--nav-ease);
+  }
+}

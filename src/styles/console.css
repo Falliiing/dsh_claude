@@ -1,0 +1,4 @@
+.console-hint { margin:0 0 14px; font-size:13px; line-height:1.55; color:var(--muted); }
+.console-meta { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; margin:0 0 14px; font-size:12px; color:var(--muted); }
+.console-meta dd { margin:0; font:12px/20px var(--mono); }
+.console-output { white-space:pre-wrap; background:var(--rail); border-radius:8px; padding:10px 12px; max-height:200px; overflow:auto; margin:6px 0; color:var(--text); font:12px/20px var(--mono); }

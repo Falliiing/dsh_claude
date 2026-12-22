@@ -1,0 +1,91 @@
+/* Native select owns focus, scrolling, form events and top-layer placement.
+   The embedded database also runs outside this skin and supplies its own styles. */
+.app {
+  --pick-mark: light-dark(#b45230, #ffad90);
+  --pick-fill: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --pick-edge: color-mix(in srgb, var(--accent) 75%, var(--edge));
+  --ldb-picker-accent: var(--pick-mark);
+}
+select:not(.ldb-select) {
+  min-width: 0; cursor: pointer; white-space: nowrap; text-overflow: ellipsis;
+  user-select: none; text-align: start;
+}
+select:not(.ldb-select):disabled { cursor: default; opacity: .55; }
+select:not(.ldb-select):enabled:hover {
+  border-color: color-mix(in srgb, var(--ink) 22%, var(--edge));
+}
+.pref-select select:enabled:hover { background: var(--selected); }
+select:not(.ldb-select):is(:open, :focus-visible) {
+  outline: 1px solid var(--pick-edge); outline-offset: -1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.menu [role=menuitemradio] { border-radius: 8px; }
+.menu [role=menuitemradio][aria-checked=true] { background: var(--pick-fill); color: var(--ink); }
+.menu [role=menuitemradio][aria-checked=true]:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+.menu .tick { color: var(--pick-mark); }
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select:not(.ldb-select), select:not(.ldb-select)::picker(select) { appearance: base-select; }
+  select:not(.ldb-select) { align-items: center; gap: 8px; overflow: hidden; }
+  .app select:not(.ldb-select) > button {
+    display: block; flex: 1; min-width: 0; padding: 0; overflow: hidden;
+    background: transparent; color: inherit; font: inherit; text-align: start; pointer-events: none;
+  }
+  select:not(.ldb-select) selectedcontent {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  select:not(.ldb-select)::picker-icon {
+    content: ""; flex: none; margin-inline-start: auto; width: 14px; height: 14px;
+    background: currentColor; color: var(--muted);
+    clip-path: polygon(13% 37%, 21% 29%, 50% 58%, 79% 29%, 87% 37%, 50% 74%);
+  }
+  select:not(.ldb-select):open::picker-icon { transform: rotate(180deg); color: var(--pick-mark); }
+  select:not(.ldb-select)::picker(select) {
+    box-sizing: border-box; margin: 5px 0; padding: 5px;
+    width: anchor-size(width); max-height: min(336px, calc(100% - 10px));
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); box-shadow: var(--menu-shadow);
+    font: 400 14px/20px var(--ui); text-align: start;
+    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+  }
+  select:not(.ldb-select) option {
+    display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 7px 10px;
+    border-radius: 8px; font: inherit; color: var(--text); background: transparent; cursor: pointer;
+    text-align: start; white-space: normal; overflow-wrap: anywhere;
+  }
+  select:not(.ldb-select) option:enabled:hover { background: var(--hover); color: var(--ink); }
+  select:not(.ldb-select) option:checked { background: var(--pick-fill); color: var(--ink); font-weight: 550; }
+  select:not(.ldb-select) option:enabled:checked:hover {
+    background: color-mix(in srgb, var(--pick-mark) 8%, var(--pick-fill));
+  }
+  select:not(.ldb-select) option:disabled { color: var(--muted); cursor: default; opacity: .65; }
+  select:not(.ldb-select) option:focus-visible {
+    outline: 1px solid var(--pick-edge); outline-offset: -1px;
+  }
+  select:not(.ldb-select) option::checkmark {
+    content: ""; order: 1; margin-inline-start: auto; flex: none; width: 16px; height: 16px;
+    background: var(--pick-mark); clip-path: polygon(8% 52%, 16% 44%, 38% 66%, 84% 20%, 92% 28%, 38% 82%);
+  }
+  @media (max-width: 600px), (pointer: coarse) {
+    select:not(.ldb-select) option { min-height: 42px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .app[data-reduce-motion=false] select:not(.ldb-select) {
+      transition: background-color .12s, border-color .12s, box-shadow .12s;
+    }
+    .app[data-reduce-motion=false] select:not(.ldb-select)::picker-icon {
+      transition: transform .15s var(--nav-ease), color .12s;
+    }
+    .app[data-reduce-motion=false] select:not(.ldb-select)::picker(select) {
+      animation: dsc-open 135ms var(--nav-ease);
+    }
+  }
+  @media (forced-colors: active) {
+    select:not(.ldb-select)::picker-icon, select:not(.ldb-select) option::checkmark {
+      forced-color-adjust: none; background: CanvasText;
+    }
+    select:not(.ldb-select) option:focus-visible { outline: 2px solid Highlight; }
+  }
+}

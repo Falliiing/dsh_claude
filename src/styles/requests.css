@@ -1,0 +1,56 @@
+.request-notice .soft-button { flex:none; }
+.request-card {
+  display:flex; flex-direction:column; min-width:0; max-height:min(53dvh,510px); overflow:auto;
+  margin:8px 0 10px; border:1px solid var(--edge); background:var(--surface); border-radius:15px;
+  box-shadow:var(--shadow); overflow-wrap:anywhere; color:var(--text); font-size:14px;
+}
+.request-card > header,.request-card > footer,.request-actions,.request-remember,.request-prompt {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.request-card > header { background:var(--rail); padding:9px 14px; border-bottom:1px solid var(--line); }
+.request-card > header svg { color:light-dark(#b94e27,#ef9977); }
+.request-card strong,.request-prompt p,.request-title { color:var(--ink); font-weight:560; }
+.request-card small,.request-prompt button,.request-warning { color:var(--muted); font-size:12px; line-height:18px; }
+.request-card > header button,.request-prompt button { padding:3px 7px; color:var(--focus); }
+.request-body { overflow:auto; overscroll-behavior:contain; min-height:68px; padding:13px 15px; user-select:text; }
+.request-body pre { white-space:pre-wrap; margin:10px 0 0; padding:9px 12px; font-size:13px; }
+.request-detail,.request-prompt p,.request-title,.request-option { white-space:pre-wrap; }
+.request-detail,.request-warning,.request-body > .md-body { margin-top:6px; line-height:1.55; }
+.request-body > .md-body { font-size:13px; }
+.request-warning { color:var(--danger); }
+.request-prompt { justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.request-prompt > div { flex:1; min-width:0; }
+.request-prompt p { margin-top:2px; font-size:15px; line-height:1.45; }
+.request-field + .request-field { padding-top:12px; border-top:1px solid var(--line); margin-top:14px; }
+.request-option { display:flex; align-items:flex-start; gap:10px; padding:8px 10px; margin-top:5px;
+  border:1px solid transparent; border-radius:9px; background:var(--rail); cursor:pointer; }
+.request-option:not(:has(:disabled)):hover { background:var(--hover); }
+.request-card .request-option:has(:checked) { border-color:color-mix(in srgb,var(--accent) 65%,var(--edge)); background:color-mix(in srgb,var(--accent) 9%,var(--surface)); }
+.request-option > span { min-width:0; }
+.request-option small { display:block; margin-top:2px; }
+.request-remember { cursor:pointer; font-size:13px; margin-top:12px; }
+.request-body input { flex:none; width:15px; height:15px; margin:2px 0; accent-color:light-dark(#b94e27,#ef9977); }
+.request-body textarea { display:block; width:100%; field-sizing:content; margin-top:8px; padding:9px 10px;
+  max-height:115px; resize:none; border:1px solid var(--edge); border-radius:9px; font:inherit; }
+.request-body textarea:focus { outline:2px solid var(--focus); outline-offset:-1px; }
+.request-card > footer { border-top:1px solid var(--line); padding:9px 12px; }
+.request-card > footer > span,.request-card > footer > small { flex:1 1 100px; max-height:60px; overflow:auto; }
+.request-card > footer > small:empty { display:none; }
+.request-actions { justify-content:flex-end; margin-left:auto; min-width:0; }
+.request-actions button { min-height:34px; padding:6px 13px; border-radius:8px; max-width:100%; }
+.request-actions .request-secondary { border:1px solid var(--edge); }
+.request-reopen { display:flex; flex-wrap:wrap; gap:6px; max-height:15dvh; overflow:auto; padding-bottom:8px; }
+.request-reopen button { max-width:100%; white-space:nowrap; }
+.request-reopen span { color:var(--muted); }
+.composer:has(.request-card) { max-height:100%; overflow-y:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .app[data-reduce-motion=false] .request-card { animation:dsc-rise 160ms var(--nav-ease); }
+  .app[data-reduce-motion=false] .request-option { transition:background-color 110ms ease-out,border-color 110ms ease-out; }
+}
+@media (max-width:600px) {
+  .request-card { max-height:min(60dvh,460px); }
+  .request-body { padding:10px; }
+  .request-card > header,.request-card > footer { padding:7px 10px; gap:6px; }
+  .request-actions button,.request-option { min-height:39px; }
+}
+@media (max-height:480px) { .request-card { max-height:max(200px,46dvh); } }

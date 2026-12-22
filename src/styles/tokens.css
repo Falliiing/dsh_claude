@@ -1,0 +1,86 @@
+@font-face {
+  font-family: DshClaudeGeist;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'National Park';
+  src: url('@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: DshClaudeNewsreader;
+  src: url('@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+.app {
+  color-scheme: light dark;
+  --canvas: light-dark(#fff, #262624);
+  --rail: light-dark(#fafafa, #20201e);
+  --surface: light-dark(#fff, #30302e);
+  --ink: light-dark(#1c1b19, #f5f4ef);
+  --text: light-dark(#202020, #e1e0db);
+  --muted: light-dark(#676767, #bbb9b3);
+  --line: light-dark(#e1e1e1, #41413d);
+  --edge: light-dark(#dcdcdc, #51514b);
+  --focus: light-dark(#217ae8, #9dc2ed);
+  --soft: light-dark(#f2f2f2, #3b3b39);
+  --danger: light-dark(#b52c1e, #ffa293);
+  --accent: #d97757;
+  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --selected: color-mix(in srgb, var(--ink) 10%, transparent);
+  --shadow: 0 2px 6px #18150908, 0 6px 24px #18150908;
+  --menu-shadow: 0 2px 6px #1815090d, 0 10px 28px #1815091c;
+  --ui: DshClaudeGeist, 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --display: DshClaudeNewsreader, Georgia, 'Songti SC', serif;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+  --sidebar: 288px;
+  --bar: 36px;
+  --chat-width: 658px;
+  --code-width: 728px;
+  --gap: 24px;
+  font: 400 14px/20px var(--ui);
+  background: var(--canvas);
+  color: var(--text);
+}
+.app[data-theme='light'] { color-scheme: light; }
+.app[data-theme='dark'] { color-scheme: dark; }
+.app[data-font='system'] { --ui: system-ui, 'Microsoft YaHei UI', DshClaudeGeist, sans-serif; }
+.app[data-font='heiti'] { --ui: SimHei, '黑体', 'Heiti SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+.app[data-font='national-park'] { --ui: 'National Park', 'Microsoft YaHei UI', 'Noto Sans SC', system-ui, sans-serif; }
+.app[data-font='yasong'] {
+  --ui: '雅宋', '方正雅宋', '方正雅宋简体', '方正屏显雅宋简体', '方正屏显雅宋_GBK', '方正标雅宋简体',
+    '方正标雅宋_GBK', '方正中雅宋简体', '方正中雅宋_GBK', '方正细雅宋简体', 'FZYaSong', 'FZBiaoYaSongS-R-GB',
+    'FZPingXianYaSongS-R-GB', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
+}
+.app[data-font]:not([data-font='system']) { --display: var(--ui); }
+:scope[data-host] .app { height: 100%; }
+.app, .app :is(button,textarea,select,input,dialog,a,summary,.modes,.window-nav) { -webkit-app-region: no-drag; app-region: no-drag; pointer-events: auto; }
+button svg { pointer-events: none; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, textarea, dialog { font: inherit; color: inherit; border: 0; padding: 0; background: transparent; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; border-radius: 6px; cursor: pointer; user-select: none; }
+button:hover:enabled { background-color: var(--hover); color: var(--ink); }
+button:enabled:active, button[aria-expanded=true] { background-color: var(--selected); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+svg, img { flex-shrink: 0; display: block; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+h1, h2, p { margin: 0; }
+* { scrollbar-color: var(--edge) transparent; scrollbar-width: thin; }
+.icon-button { width: 32px; height: 32px; flex: none; }
+.truncate { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; }
+.spacer { flex: 1; }
+.primary { background: var(--ink); color: var(--surface); padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+.primary:hover:enabled { background: var(--text); color: var(--surface); }
+@media (max-width: 600px) {
+  .app { --bar: 48px; --gap: 16px; }
+  .icon-button { width: 40px; height: 40px; }
+}
+.app[data-reduce-motion=true] * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
