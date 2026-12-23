@@ -24,7 +24,7 @@ export type EventWindow = {
 };
 export type PanelTab='activity'|'files'|'background'|'usage';
 export type PanelTarget = {tab:PanelTab;turn?:number;path?:string;action?:string};
-export type Inspector = {target?:PanelTarget;open(target:PanelTarget):void;close():void;edit(path:string):void;lang:string};
+export type Inspector = {target?:PanelTarget;open(target:PanelTarget):void;close():void;edit(path:string,initialDraft?:string):void;lang:string};
 const text=(v:unknown)=>typeof v==='string'?v.trim():'';
 const record=(x:unknown):RecordData=>x && typeof x==='object' && !Array.isArray(x)?x as RecordData:{};
 function parse(source:string) {try {return record(JSON.parse(source));}catch{return {};}}

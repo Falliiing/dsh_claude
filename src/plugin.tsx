@@ -11,6 +11,7 @@ import { createEditor } from './editor';
 import { useUsage } from './usage';
 import { type TabManager, type Terminals } from './connection';
 import { createEmbedded } from './embedded';
+import { createTestRunner } from './testRunner';
 import { createManagement } from './manage';
 import { createModelSettings } from './modelSettings';
 import { createSkills } from './skills';
@@ -204,11 +205,11 @@ function draftDirectory(ctx: Context): Directory {
   };
 }
 
-async function prepareWorkflow(sessionId:string, requestId:string, signal:AbortSignal, t:Translate) {
+async function prepareWorkflow(sessionId:string, requestId:string, signal:AbortSignal, t:Translate, prompt:string) {
   try {
     const response = await fetch('/api/claude.workflow', {
       method:'POST', mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error',
-      signal, headers:{'Content-Type':'application/json'}, body:JSON.stringify({sessionId,requestId}),
+      signal, headers:{'Content-Type':'application/json'}, body:JSON.stringify({sessionId,requestId,prompt}),
     });
     if (response.ok && (await response.json())?.ok === true) return;
   } catch {
@@ -283,7 +284,7 @@ async function deliver(ctx:Context,input:Submission,guard:ReturnType<typeof watc
     arm(true);
     input.progress?.({stage:'sending'});
     await send(session,input.text,uploads,signal,input.workflow
-      ? requestId=>prepareWorkflow(id,requestId,signal,t) : undefined);
+      ? requestId=>prepareWorkflow(id,requestId,signal,t,input.workflowPrompt ?? '') : undefined);
     return id;
   });
 }
@@ -491,7 +492,9 @@ function Connected({ hooks, ctx, t, close, language, visible }: {
   const login = ctx.get('accountSignIn');
   const auth = ctx.get('remote.account');
   // Own services keep terminal, browser, plugin, schedule and skill work inside this window.
-  const embedded = useMemo(() => createEmbedded(ctx, id), [ctx, id]);
+  const embedded = useMemo(() => createEmbedded(ctx, id, (owner,sessionId,terminals,current) =>
+    createTestRunner(owner,sessionId,terminals,current,() => projection<{currentValue?:string}>(session,'permissions')?.getSnapshot()?.currentValue)
+  ), [ctx, id, session]);
   const management = useMemo(() => createManagement(ctx), [ctx]);
   const modelSettings = useMemo(() => createModelSettings(ctx), [ctx]);
   const skills = useMemo(() => createSkills(ctx, id), [ctx, id]);

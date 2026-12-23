@@ -1,6 +1,7 @@
 // Narrow, session-scoped faces of the installed terminal controller and Browser bridge.
 // No imported host code, shell commands or direct network access.
 import type {Destination} from './connection';
+import type {createTestRunner,TestRunnerService} from './testRunner';
 function service<T>(ctx:unknown,key:string):T|undefined {
   const host=ctx as {get?(name:string):unknown};
   try { const value=host.get?.(key); if(value!==undefined && value!==null) return value as T; } catch { /* optional */ }
@@ -20,7 +21,7 @@ export type TerminalView={
   id:string;state:Source<TerminalState>;mount():Release;write(value:string,typed?:boolean):void;
   resize(cols:number,rows:number):void;acknowledge(revision:number):void;connect():void;refresh():Promise<void>;
 };
-type Terminals={
+export type Terminals={
   view(sessionId:string,key:string,contentId:string,terminalId?:string,shellPath?:string):TerminalView;
   launchShells(sessionId:string,signal:AbortSignal):Promise<{shells:{path:string}[];selectedShell?:string}>;
   close(sessionId:string,key:string,contentId:string,terminalId?:string):void;
@@ -37,6 +38,7 @@ export type TerminalSeat={model:TerminalView;owned:boolean;terminate():void};
 export type PreparedTerminal={seat:TerminalSeat;launch():boolean};
 export type EmbeddedService={
   sessionId:string;terminalAvailable:boolean;desktop?:GuestBridge;
+  tests?:TestRunnerService;
   terminal(id?:string,fresh?:boolean):TerminalSeat;
   prepare(target:Destination, format:(target:Destination)=>string, signal:AbortSignal):Promise<PreparedTerminal>;
   current():boolean;workspace(signal:AbortSignal):Promise<string>;
@@ -47,7 +49,7 @@ export type EmbeddedService={
 type Seats={byId:Map<string,TerminalSeat>;last?:TerminalSeat};
 const panelSeats=new WeakMap<object,Seats>();
 const connections=new WeakMap<Destination,{owner:object;sessionId:string;request:PreparedTerminal}>();
-export function createEmbedded(context:unknown,sessionId:string):EmbeddedService {
+export function createEmbedded(context:unknown,sessionId:string,runner?:typeof createTestRunner):EmbeddedService {
   const ctx=context as Host;
   const sessions=service<{binding?(id:string):{session?:unknown}|undefined}>(ctx,'sessions');
   const uiSession=service<{adapter?:{current?:Source<{key?:string}>}}>(ctx,'uiSession');
@@ -124,6 +126,8 @@ export function createEmbedded(context:unknown,sessionId:string):EmbeddedService
     return request;
   }
   return {sessionId,terminalAvailable:!!sessionId && !!terminals?.view,desktop,terminal,current,prepare,
+    tests:terminals && typeof terminals.view==='function' && typeof terminals.launchShells==='function' && typeof terminals.close==='function' && sessionId && session
+      ? runner?.(owner,sessionId,terminals,current) : undefined,
     workspace:signal=>workspaceKey(workspaces?.list,sessionId,signal)};
 }
 

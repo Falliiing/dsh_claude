@@ -27,7 +27,10 @@ dialog.session-popup { min-width:0; max-width:calc(100vw - 16px); max-height:cal
 .remove-dialog > p.error { color:var(--danger); }
 .remove-dialog .delete-confirm, .remove-dialog .delete-confirm:hover:enabled { color:white; background:#bc2b26; }
 .library-tabs { display:flex; padding:12px 0; gap:4px; flex-wrap:wrap; }
-.library-tabs button { padding:6px 10px; border-radius:8px; }
+.library-tabs button:not(.icon-button) { padding:6px 10px; border-radius:8px; }
+.library-tabs { align-items:center; }
+.library-tabs input[hidden] { display:none; }
+@media(max-width:420px) { .library-tabs button:not(.icon-button) { padding-inline:6px; } }
 .library-tabs [aria-pressed=true] { background:var(--selected); }
 .collection .project-link { padding:9px 12px 9px 36px; font-size:13px; }
 .risk-dialog { width:min(460px,100vw - 24px); padding:20px; }

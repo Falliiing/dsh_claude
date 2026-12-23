@@ -10,7 +10,7 @@ import { Dialog, IconButton, Picker } from './Controls';
 import { TextEditor } from './Overlays';
 import { elapsed } from './Usage';
 import { languages } from '../languages';
-import type { Selection } from '../session';
+import { legacyWorkflow, type Selection } from '../session';
 import { ModelSettings } from './ModelSettings';
 import { version } from '../../package.json';
 
@@ -22,7 +22,7 @@ const groups: Group[][] = [
   [['appearance',PaletteIcon,['theme','language','font','fontFamily','heiti','nationalPark','yasong','codeTheme','motion','compact']],['personal',UserCircleIcon,['personalInstructions','memory','style']],
    ['modelSettings',CpuIcon,['model','addModel','effort']],
    ['notifications',BellIcon,['notify']],['privacy',LockKeyIcon,['remember','showRecents','reset']]],
-  [['plugins',PlugsIcon,['managePlugins']],['skills',SparkleIcon,['skills','skillsHint']],['code',CodeIcon,['yourSetup','branch','transcript','dynamic','preset','normal','verbose','thinking','focus','style','codeTheme','localConfig']]],
+  [['plugins',PlugsIcon,['managePlugins']],['skills',SparkleIcon,['skills','skillsHint']],['code',CodeIcon,['yourSetup','branch','transcript','dynamic','workflowPrompt','preset','normal','verbose','thinking','focus','style','codeTheme','localConfig']]],
   [['desktop',DesktopIcon,['startup','defaultMode','enter','shortcut','chat']],['developer',WrenchIcon,['localConfig','showTools','modelHints','release']]],
 ];
 function Row({label, hint, local, children}: {label: string; hint?: string; local?: string; children: ReactNode}) {
@@ -40,7 +40,7 @@ function Select({label,value,choices,change}: {label:string; value:string; choic
 
 export function Settings({t,tab,setTab,prefs:p,set,close,runtime:r,inspector,route,title,logout,toolPage,chooseLanguage,selection,sending,stageModel}: Props) {
   const [query, setQuery] = useState('');
-  const [editor, setEditor] = useState<'instructions'|'config'|'reset'|null>(null);
+  const [editor, setEditor] = useState<'instructions'|'workflow'|'config'|'reset'|null>(null);
   const [notice, setNotice] = useState('');
   const [prefix, setPrefix] = useState(p.prefix);
   const scroller = useRef<HTMLDivElement>(null);
@@ -138,6 +138,9 @@ export function Settings({t,tab,setTab,prefs:p,set,close,runtime:r,inspector,rou
         </Row>
         <Row label={t('codeTheme')} hint={t('codeThemeHint')}><button className="soft-button" onClick={() => jump('appearance')}>{t('openAppearance')}</button></Row>
         {toggler('dynamic','workflows','dynamicHint',true)}
+        <Row label={t('workflowPrompt')} hint={t('workflowPromptHint')} local={t('local')}>
+          <button className="soft-button" aria-label={`${t('editValue')} ${t('workflowPrompt')}`} onClick={() => setEditor('workflow')}>{t('editValue')}</button>
+        </Row>
         <Row label={t('presets')} hint={t('agentHelp')}><Select label={t('preset')} choices={[['',t('default')],...(r?.presets ?? []).map((preset):[string,string]=>[preset.id,typeof preset.name==='string' ? preset.name : preset.id])]} value={p.preset} change={preset=>set({preset})}/></Row>
         {toggler('modelHints','modelHints')}{toggler('showTools','showTools')}
       </>;
@@ -170,6 +173,7 @@ export function Settings({t,tab,setTab,prefs:p,set,close,runtime:r,inspector,rou
       </div>
     </div>
     {editor === 'instructions' && <TextEditor label={t('personalInstructions')} t={t} close={()=>setEditor(null)} hint={t('instructionsHint')} save={t('apply')} value={p.instructions} submit={instructions=>set({instructions})}/>}
+    {editor === 'workflow' && <TextEditor label={t('workflowPrompt')} t={t} close={()=>setEditor(null)} hint={t('workflowPromptHint')} save={t('apply')} maxLength={8000} value={p.workflowPrompt||legacyWorkflow} submit={workflowPrompt=>set({workflowPrompt:workflowPrompt.trim()===legacyWorkflow?'':workflowPrompt.trim()})}/>}
     {editor === 'config' && <TextEditor label="settings.json" t={t} close={()=>setEditor(null)} hint={t('jsonHint')} save={t('apply')} value={JSON.stringify(p,null,2)} submit={text=>set(validatePrefs(JSON.parse(text)))}/>}
     {editor === 'reset' && <Dialog className="modal" label={t('reset')} dismiss={()=>setEditor(null)}>
       <p className="config-notice">{t('resetQuestion')}</p><div className="modal-actions"><button onClick={()=>setEditor(null)}>{t('cancel')}</button>

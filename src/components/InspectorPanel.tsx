@@ -8,6 +8,9 @@ import {Dialog, IconButton} from './Controls';
 import {ActionDetail,FilePath,Tasks} from './Activity';
 import {BackgroundJobs} from './BackgroundJobs';
 import {UsageDetails} from './Usage';
+import {GitView} from './GitView';
+import {LocalHistory} from './LocalHistory';
+import {TestRunner} from './TestRunner';
 
 function Difference({changes,seq,index,path,zh}:{changes:Changes;seq:number;index:number;path:string;zh:boolean}) {
   const [data,setData]=useState<Comparison>();
@@ -69,7 +72,7 @@ function FileChange({record,file,index,inspector,changes}:{record:ChangeRecord;f
     </div>}
   </div>;
 }
-function FilesView({runtime,inspector}:{runtime:Runtime;inspector:Inspector}) {
+function FilesView({runtime,inspector,active}:{runtime:Runtime;inspector:Inspector;active:boolean}) {
   const {changes,activity}=runtime;
   const zh=inspector.lang.startsWith('zh');
   const target=inspector.target;
@@ -83,15 +86,27 @@ function FilesView({runtime,inspector}:{runtime:Runtime;inspector:Inspector}) {
     return Array.from(paths);
   },[activity.actions,known]);
   const paths=activity.live.length ? Array.from(new Set([...activity.live.flatMap(a=>a.paths).filter(p=>!known.has(p)),...historyPaths])) : historyPaths;
-  const records=useMemo(()=>changes.records.slice().sort((a,b)=>Number(b.turn===target?.turn)-Number(a.turn===target?.turn)),[changes.records,target?.turn]);
+  const selectedTurn=target?.turn;
+  const deferred=selectedTurn!==undefined && changes.records.some(r=>r.turn===selectedTurn && r.status==='deferred');
+  useEffect(()=>{
+    if(active && selectedTurn!==undefined && deferred)changes.loadTurn?.(selectedTurn);
+  },[active,selectedTurn,deferred,changes.loadTurn]);
+  const records=useMemo(()=>changes.records.filter(row=>row.status!=='deferred').sort((a,b)=>Number(b.turn===target?.turn)-Number(a.turn===target?.turn)),[changes.records,target?.turn]);
+  const remaining=changes.records.length-records.length;
+  const loading=records.some(row=>row.status==='loading');
   const related=paths.filter(match).sort((a,b)=>Number(b===target?.path)-Number(a===target?.path));
   const fileCount=known.size+paths.length;
   return <div className="inspect-files">
+    <TestRunner runtime={runtime} zh={zh}/>
+    {runtime.editor?.sessionId && <GitView key={JSON.stringify(['git',runtime.editor.sessionId,runtime.current?.cwd])}
+      sessionId={runtime.editor.sessionId} zh={zh}/>}
+    {runtime.editor?.sessionId && <LocalHistory key={JSON.stringify([runtime.editor.sessionId,runtime.current?.cwd])}
+      sessionId={runtime.editor.sessionId} inspector={inspector} active={active}/>}
     {!!fileCount && <input type="search" aria-label={zh?'筛选文件':'Filter files'} placeholder={zh?'按文件名或路径筛选':'Filter by name or path'} value={query} onChange={e=>setQuery(e.target.value)}/>}
     {records.map(row=>{
       const value=row.summary;
       if(!value)return <p className="inspect-note" key={row.seq}>
-        {row.status==='loading'?<><i className="media-spinner"/> {zh?'正在读取改动…':'Loading changes…'}</>:<>{zh?`第 ${row.turn} 轮的快照不可用。`:`Turn ${row.turn} snapshot unavailable.`} <button onClick={changes.retry}>{zh?'重试':'Retry'}</button></>}
+        {row.status==='loading'?<><i className="media-spinner"/> {zh?'正在读取改动…':'Loading changes…'}</>:<>{zh?`第 ${row.turn} 轮的改动记录不可用。`:`Turn ${row.turn} change record unavailable.`} <button onClick={changes.retry}>{zh?'重试':'Retry'}</button></>}
       </p>;
       const files=value.files.map((file,index)=>({file,index})).filter(({file})=>match(absolutePath(file.path,value.cwd)));
       if(!files.length && query)return null;
@@ -101,11 +116,16 @@ function FilesView({runtime,inspector}:{runtime:Runtime;inspector:Inspector}) {
         {value.total>value.files.length && <p className="inspect-note">{zh?`仅列出前 ${value.files.length} 个文件`:`Only ${value.files.length} files listed`}</p>}
       </section>;
     })}
-    {!records.length && <p className="inspect-note">{zh?'本轮没有可用的文件快照。':'No change snapshot is available for this turn.'}</p>}
+    {!!remaining && <button type="button" className="inspect-more" onClick={changes.loadMore}>
+      {zh?'加载更早的改动（剩余 '+remaining+' 轮）':'Load earlier changes ('+remaining+' remaining)'}
+    </button>}
+    {!changes.records.length && <p className="inspect-note">{zh?'本轮没有可用的文件改动记录。':'No file change record is available for this turn.'}</p>}
     {!!related.length && <section><h3>{zh?'操作涉及的其他文件':'Other files in activity'}<small>{related.length}</small></h3>{related.slice(0,limit).map(path=><FilePath path={path} inspector={inspector} key={path}/>)}
       {related.length>limit && <button className="inspect-more" onClick={()=>setLimit(n=>n+60)}>{zh?'显示更多文件':'Show more files'}</button>}
     </section>}
-    {query && !related.length && ![...known].some(match) && <p className="inspect-note">{zh?'没有匹配的文件。':'No files match.'}</p>}
+    {query && !loading && !related.length && ![...known].some(match) && <p className="inspect-note">{remaining
+      ? (zh?'已加载的改动中没有匹配文件，可继续加载早期改动。':'No matches in loaded changes. Try loading earlier turns.')
+      : (zh?'没有匹配的文件。':'No files match.')}</p>}
   </div>;
 }
 function ActivityView({runtime,inspector,t}:{runtime:Runtime;inspector:Inspector;t:Translate}) {
@@ -154,7 +174,7 @@ export function InspectorPanel({inspector,runtime,t,compact,active,onTerminal,on
     </button>)}</nav>
     <div className="inspect-body" key={`${runtime?.current?.id}-${target.tab}-${target.turn??''}`}>
       {!runtime ? <p className="inspect-note">{zh?'打开已有会话或发送第一条消息，即可查看详情。':'Open a conversation or send a message to see details.'}</p> :
-        target.tab==='activity'?<ActivityView {...{runtime,inspector,t}}/>:target.tab==='files'?<FilesView {...{runtime,inspector}}/>:
+        target.tab==='activity'?<ActivityView {...{runtime,inspector,t}}/>:target.tab==='files'?<FilesView {...{runtime,inspector,active}}/>:
         target.tab==='background'?<BackgroundJobs background={runtime.background} lang={lang} onTerminal={onTerminal} onAgent={onAgent}/>:<UsageDetails usage={runtime.usage} t={t} lang={lang}/>}
     </div>
   </>;

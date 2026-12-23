@@ -1,7 +1,7 @@
 import {createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent} from 'react';
-import {CaretLeftIcon, CaretRightIcon, ChatCircleIcon, CheckIcon, DotsThreeIcon, PushPinIcon, XIcon} from '@phosphor-icons/react';
+import {DownloadSimpleIcon, UploadSimpleIcon, CopyIcon, ClipboardTextIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, CheckIcon, DotsThreeIcon, PushPinIcon, XIcon} from '@phosphor-icons/react';
 import type {DesktopActions} from '../actions';
-import {canNest} from '../library';
+import {parentFilter,parseBackup} from '../library';
 import type {Session} from '../session';
 import type {Key} from '../locale';
 import {Dialog, IconButton} from './Controls';
@@ -113,7 +113,7 @@ function SessionDialog({row,t,route,location,closeMenu,selected,confirm,setConfi
     ...[undefined,...library.groups].map((group,i)=>({label:group ?? t('noGroup'), id:`g${i}`,checked:placement?.group===group,
       run:()=>{library.save(id,{group,parent:undefined});close();}}))];
   if (panel==='nest') choices = [option('noParent',()=>{library.save(id,{parent:undefined});close();}),
-    ...host.sessions.filter(parent=>canNest(library.rows,id,parent.id)).map(parent=>({id:parent.id,label:parent.displayTitle,checked:placement?.parent===parent.id,
+    ...host.sessions.filter(parentFilter(library.rows,id)).map(parent=>({id:parent.id,label:parent.displayTitle,checked:placement?.parent===parent.id,
       run:()=>{library.save(id,{parent:parent.id,group:undefined});close();}}))];
   if (panel==='addProjectLink' || panel==='environmentEdit') choices = [
     ...(panel==='addProjectLink' ? [option('original',()=>{library.save(id,{project:undefined});close();})] : []),
@@ -170,13 +170,68 @@ function SessionDialog({row,t,route,location,closeMenu,selected,confirm,setConfi
 export function History(props:DesktopActions) {
   const {t,runtime,library,report} = props;
   const [view,setView] = useState<'recents'|'archived'|'trash'>('recents');
+  const backupFile=useRef<HTMLInputElement>(null);
+  const [pending,setPending]=useState<ReturnType<typeof parseBackup>>();
+  const [purging,setPurging]=useState<string>();
+  const [clearing,setClearing]=useState(false);
+  const [backupBusy,setBackupBusy]=useState(false);
   const rows = view==='recents' ? runtime?.sessions ?? [] : library[view];
   return <div className="session-library">
     <div className="library-tabs">{(['recents','archived','trash'] as const).map(id=>
-      <button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{t(id)}</button>)}</div>
+      <button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{t(id)}</button>)}
+      <span className="spacer"/>
+      <IconButton icon={DownloadSimpleIcon} label={t('backupGroups')} onClick={()=>library.exportRows()}/>
+      <IconButton icon={CopyIcon} label={t('copyBackup')} disabled={backupBusy} onClick={async()=>{
+        setBackupBusy(true);
+        try { await navigator.clipboard.writeText(library.backupText()); report(t('backupCopied')); }
+        catch { report(t('backupClipboardError')); }
+        finally { setBackupBusy(false); }
+      }}/>
+      <IconButton icon={ClipboardTextIcon} label={t('pasteBackup')} disabled={clearing || backupBusy} onClick={async()=>{
+        setBackupBusy(true);
+        try { setPending(parseBackup(JSON.parse(await navigator.clipboard.readText()))); }
+        catch { report(t('backupClipboardError')); }
+        finally { setBackupBusy(false); }
+      }}/>
+      <IconButton icon={UploadSimpleIcon} label={t('importGroups')} disabled={clearing} onClick={()=>backupFile.current?.click()}/>
+      <input hidden type="file" ref={backupFile} accept=".json,application/json" onChange={async event=>{
+        const file=event.currentTarget.files?.[0];
+        event.currentTarget.value='';
+        if(!file)return;
+        try {
+          if(file.size>32*1024*1024)throw Error();
+          setPending(parseBackup(JSON.parse(await file.text())));
+        } catch {report(t('backupError'));}
+      }}/>
+    </div>
+    {pending && <Dialog className="modal remove-dialog" label={t('importGroups')} dismiss={()=>{if(!clearing)setPending(undefined);}}>
+      <div className="dialog-header"><h2>{t('importGroups')} · {Object.keys(pending).length}</h2></div>
+      <p>{t('importHint')}</p>
+      <div className="modal-actions">
+        <button disabled={clearing} onClick={()=>setPending(undefined)}>{t('cancel')}</button>
+        <button className="primary" disabled={clearing} onClick={async()=>{
+          setClearing(true);
+          try { await library.importRows(pending); }
+          catch { report(t('backupError')); }
+          finally {setClearing(false);setPending(undefined);}
+        }}>{t(clearing?'loading':'apply')}</button>
+      </div>
+    </Dialog>}
     {!rows.length && <p>{t(view==='recents'?'noHistory':view==='trash'?'trashEmpty':'archivedEmpty')}</p>}
     {rows.map(row=>view==='recents' ? <SessionRow key={row.id} open={props.open} t={t} route={props.route} row={row} wide/> :
       <div className="collection-row" key={row.id}><span className="truncate">{row.displayTitle}<small>{row.cwd}</small></span><span className="spacer"/>
-        <button className="soft-button" onClick={()=>void library.restore(row.id).catch(e=>report(e instanceof Error?e.message:t('failed')))}>{t('restore')}</button></div>)}
+        {view==='trash' && <button className="soft-button error" disabled={clearing || row.running} onClick={()=>setPurging(row.id)}>{t('purgePlugin')}</button>}
+        <button className="soft-button" disabled={clearing} onClick={()=>void library.restore(row.id).catch(e=>report(e instanceof Error?e.message:t('failed')))}>{t('restore')}</button></div>)}
+    {purging && <Dialog className="modal remove-dialog" label={t('purgePlugin')} dismiss={()=>{if(!clearing)setPurging(undefined);}}>
+      <div className="dialog-header"><h2>{t('purgePlugin')}</h2></div>
+      <strong>{rows.find(row=>row.id===purging)?.displayTitle}</strong><p>{t('purgeHint')}</p>
+      <div className="modal-actions"><button disabled={clearing} onClick={()=>setPurging(undefined)}>{t('cancel')}</button>
+        <button className="delete-confirm" disabled={clearing} onClick={async()=>{
+          setClearing(true);
+          try { await library.purge(purging); }
+          catch(e) { report(e instanceof Error?e.message:t('failed')); }
+          finally {setClearing(false);setPurging(undefined);}
+        }}>{t(clearing?'loading':'purgePlugin')}</button></div>
+    </Dialog>}
   </div>;
 }

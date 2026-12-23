@@ -61,7 +61,7 @@ export function Composer({ route, project, runtime, t, draft, update, editInstru
       const model = runtime.directory?.store.getSnapshot();
       const id = await runtime.submit({
         text:promptText(route.mode,prefs,draft.instructions,draft.web?searchRequest(draft.text,zh):draft.text), files:draft.files,
-        workflow:code && prefs.workflows,
+        workflow:code && prefs.workflows, workflowPrompt:prefs.workflowPrompt,
         signal:controller.signal,t,reuseId:draft.reuseId,onCreated:reuseId=>update({reuseId}),
         progress:transfer=>{awaitingReceipt=transfer.stage==='sending';update({transfer});},
         ...(thread ? {id:route.id} : {workspaceId:project?.workspaceId,

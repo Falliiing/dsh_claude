@@ -7,7 +7,8 @@ export declare class PermissionEngine {
     private readonly ownedTools;
     readonly mode: PermissionMode;
     constructor(ctx: Context, initialMode: PermissionMode, ownedTools: ReadonlySet<ToolDefinition>);
-    /** Register DSH's allow/deny/ask waterfall. `next()` delegates to DSH policy. */
+    /** Keep approval decisions with the DSH policy chain. */
     install(): void;
+    private isReadOnly;
     private isOwnedDefinition;
 }

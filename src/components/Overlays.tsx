@@ -28,8 +28,8 @@ export function Search({ t, runtime, close, open }: Props & { open(row: Session)
   </Dialog>;
 }
 
-export function TextEditor({ t, label, value, save, hint, submit, close }: Props & {
-  label: string; save: string; hint?: string; value: string; submit(value: string): void | Promise<void>;
+export function TextEditor({ t, label, value, save, hint, submit, close, maxLength }: Props & {
+  label: string; save: string; hint?: string; maxLength?:number; value: string; submit(value: string): void | Promise<void>;
 }) {
   const [text, setText] = useState(value);
   const [busy, setBusy] = useState(false);
@@ -37,10 +37,10 @@ export function TextEditor({ t, label, value, save, hint, submit, close }: Props
   return <Dialog className="instructions-dialog" label={label} dismiss={close}>
     <div className="dialog-header"><h2>{label}</h2><IconButton icon={XIcon} label={t('closeWindow')} onClick={close}/></div>
     {hint && <p className="instructions-location">{hint}</p>}
-    <textarea rows={hint ? 9 : 2} autoFocus className="instructions-editor" aria-label={label} value={text}
+    <textarea maxLength={maxLength} rows={hint ? 9 : 2} autoFocus className="instructions-editor" aria-label={label} value={text}
       onChange={event => setText(event.target.value)}/>
     {failure && <div className="error" role="alert">{failure}</div>}
-    <div className="modal-actions"><button onClick={close}>{t('cancel')}</button>
+    <div className="modal-actions">{maxLength && <small>{text.length} / {maxLength}</small>}<button onClick={close}>{t('cancel')}</button>
       <button className="primary" disabled={busy || (!hint && !text.trim())} onClick={async () => {
         setBusy(true);
         try { await submit(text); close(); } catch (error) { setFailure(error instanceof Error ? error.message : t('failed')); }

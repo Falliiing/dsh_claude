@@ -2,16 +2,17 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { PermissionMode, ToolKind } from '@dsh-external/cc-shared';
 import type { ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools';
+import { isPlanReadOnlyBash } from './tools/bash.js';
 
 /** 工具的默认变更分类；未列出的按 DSH 工具元数据 fallback */
 const TOOL_KINDS: Record<string, ToolKind> = {
-  Read: 'readonly',
-  Grep: 'readonly',
-  Glob: 'readonly',
-  Edit: 'mutable',
-  Bash: 'mutable',
+  read: 'readonly',
+  grep: 'readonly',
+  glob: 'readonly',
+  edit: 'mutable',
+  bash: 'mutable',
   // A delegated child can have write-capable tools, so it is never readonly.
-  Subagent: 'mutable',
+  subagent: 'mutable',
 };
 
 export class PermissionEngine {
@@ -25,10 +26,10 @@ export class PermissionEngine {
     this.mode = initialMode;
   }
 
-  /** Register DSH's allow/deny/ask waterfall. `next()` delegates to DSH policy. */
+  /** Keep approval decisions with the DSH policy chain. */
   install(): void {
     if (this.mode === 'plan') {
-      this.ctx.tools.guard(exec => this.isOwnedDefinition(exec.definition) && TOOL_KINDS[exec.name] !== 'readonly'
+      this.ctx.tools.guard(exec => this.isOwnedDefinition(exec.definition) && !this.isReadOnly(exec)
         ? `Plan mode: ${exec.name} is disabled.` : undefined);
     }
     this.ctx.on('tools/pre-execute', async (
@@ -38,29 +39,23 @@ export class PermissionEngine {
       if (!this.isOwnedDefinition(exec.definition)) return next();
       if (exec.signal.aborted) return { kind: 'cancel' };
 
-      const kind = TOOL_KINDS[exec.name] ?? 'mutable';
-      if (this.mode === 'plan' && kind !== 'readonly') {
+      if (this.mode === 'plan' && !this.isReadOnly(exec)) {
         return {
           kind: 'deny',
-          reason: `Plan mode only permits readonly tools owned by this plugin; ${exec.name} was not run.`,
+          reason: `Plan mode blocks ${exec.name}; only read-only operations are available.`,
         };
       }
-
-      if (kind === 'readonly' || this.mode === 'bypass') return next();
-      if (this.mode === 'auto-edit' && exec.name === 'Edit') return next();
-
-      const decision = await next();
-      if (exec.signal.aborted) return { kind: 'cancel' };
-      if (decision.kind !== 'allow') return decision;
-      // The host resolves ask, including rejection when no answerer is available.
-      return {
-        kind: 'ask',
-        reason: `Permission mode ${this.mode} requires approval before running ${exec.name}.`,
-        displayReason: {
-          en: `Allow ${exec.name} to run?`,
-        },
-      };
+      // DSH owns the complete approval chain, including any tool-specific
+      // sandbox approval. Wrapping allow in another ask prompts for the same
+      // operation twice. Preserve DSH's allow, ask, deny, and cancel unchanged.
+      return next();
     });
+  }
+
+  private isReadOnly(exec: ToolExecution): boolean {
+    const kind = TOOL_KINDS[exec.name.toLowerCase()] ?? 'mutable';
+    if (kind === 'readonly') return true;
+    return kind === 'mutable' && exec.name.toLowerCase() === 'bash' && isPlanReadOnlyBash(exec.arguments);
   }
 
   private isOwnedDefinition(definition: ToolDefinition | undefined): boolean {

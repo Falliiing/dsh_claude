@@ -1,9 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
 import { consoleHint, consoleProbe } from '../consoleEnv.js';
+import { executePlanReadOnlyBash, isPlanReadOnlyBash, parsePlanReadOnlyOperation } from '../planReadOnly.js';
+
+export { isPlanReadOnlyBash } from '../planReadOnly.js';
 import {
+  checkReadTarget,
+  fileCallContext,
+  readLineWindow,
   requireObject,
   requireString,
+  resolveSandboxPolicy,
   type SessionRef,
   type SandboxExecutionPolicy,
   type ToolExecutionContext,
@@ -70,10 +77,12 @@ export function truncateOutput(text: string): string {
   return `${bytes.toString('utf8', 0, end)}\n… [${start - end} bytes omitted] …\n${bytes.toString('utf8', start)}`;
 }
 
-export function createBashTool(ctx: Context): ToolDefinition {
+export function createBashTool(ctx: Context, planOnly = false): ToolDefinition {
   return {
     name: 'Bash',
-    description: 'Run one bash command through the mounted DSH shell executor in the current session directory.',
+    description: planOnly
+      ? 'Read the current session workspace in plan mode. Supports pwd, ls, cat, bounded head, literal grep and bounded find. Shell operators and writes are refused.'
+      : 'Run one bash command through the mounted DSH shell executor in the current session directory.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -96,6 +105,14 @@ export function createBashTool(ctx: Context): ToolDefinition {
       }
       const exec = rawExec as ToolExecutionContext;
       exec.signal.throwIfAborted();
+      // The plan gate admits only these directly interpreted DSH filesystem
+      // operations. Never send them to a shell, where aliases or redirections
+      // could change their meaning.
+      if (planOnly) {
+        const operation = parsePlanReadOnlyOperation(command);
+        if (operation === undefined) throw new Error('Plan mode only permits pwd, ls, cat, bounded head, literal grep and bounded find reads.');
+        return executePlanReadOnlyBash(ctx, operation, exec);
+      }
       const shell = ctx.get('shell') as ShellService | undefined;
       if (shell === undefined) throw new Error('Bash unavailable: DSH shell service is not mounted');
       if (exec.agent === undefined) throw new Error('Bash requires a calling DSH Agent');

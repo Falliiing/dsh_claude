@@ -36,7 +36,7 @@ export function withoutSession(state:Navigation, id:string): Navigation {
 export const defaults = {
   theme: 'light', language: 'auto', defaultMode: 'chat', alias: '', enter: true, reduceMotion: false,
   fontSize: '16', fontFamily: 'system', codeTheme: 'system', transcript: 'normal', output: 'default', prefix: 'claude',
-  instructions: '', autoMemory: false, workflows: false, remember: true, recents: true, notify: false,
+  instructions: '', workflowPrompt: '', autoMemory: false, workflows: false, remember: true, recents: true, notify: false,
   modelHints: true, showTools: true, startup: true, showUsage: false, compact: false, preset: '',
 };
 export type Prefs = typeof defaults;

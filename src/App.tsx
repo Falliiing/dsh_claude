@@ -90,12 +90,13 @@ export function Desktop({ desktop, runtime, t: hostText = fallback, language = '
   const sidebarVisible = !narrow && !collapsed;
   const [panel,setPanel]=useState<PanelTarget>();
   const [embedded,setEmbedded]=useState<EmbeddedTarget>();
-  const [documentPath,setDocumentPath]=useState<string>();
+  const [editorTarget,setEditorTarget]=useState<{path:string;initialDraft?:string;sessionId?:string}>();
+  const documentPath=editorTarget?.path;
   const compactPanel=useSyncExternalStore(subscribePanel,()=>window.matchMedia('(max-width: 1080px)').matches);
   const sessionOpen=page==='thread' && !!route.id && runtime?.current?.id===route.id;
-  const inspector=useMemo<Inspector>(()=>({lang,target:panel,open:setPanel,close:()=>setPanel(undefined),edit:path=>{
-    if(sessionOpen)setDocumentPath(path);
-  }}),[lang,panel,sessionOpen]);
+  const inspector=useMemo<Inspector>(()=>({lang,target:panel,open:setPanel,close:()=>setPanel(undefined),edit:(path,initialDraft)=>{
+    if(sessionOpen)setEditorTarget({path,initialDraft,sessionId:route.id});
+  }}),[lang,panel,sessionOpen,route.id]);
   useEffect(()=>{setPanel(current=>current && !compactPanel ? {tab:current.tab} : undefined);},[route.id,mode]);
   const main = runtime?.current;
   const workspaces = runtime?.workspaces ?? [];
@@ -274,7 +275,8 @@ export function Desktop({ desktop, runtime, t: hostText = fallback, language = '
       {(page==='home'||page==='thread') && panel && <InspectorPanel inspector={inspector} runtime={sessionOpen?runtime:undefined} t={t} compact={compactPanel} active={visible}
         onTerminal={terminalId => setEmbedded({kind:'terminal', terminalId})} onAgent={openSession}/>}
       {embedded && <div className="embedded-dock"><Embedded service={runtime?.embedded} target={embedded} lang={lang} active={visible} onClose={() => setEmbedded(undefined)}/></div>}
-      {documentPath && <FileEditor editor={sessionOpen?runtime?.editor:undefined} path={documentPath} lang={lang} active={visible} onClose={()=>setDocumentPath(undefined)}/>}
+      {editorTarget && <FileEditor editor={sessionOpen && editorTarget.sessionId===route.id?runtime?.editor:undefined}
+        path={editorTarget.path} initialDraft={editorTarget.initialDraft} lang={lang} active={visible} onClose={()=>setEditorTarget(undefined)}/>}
       {intake.dragging && <div role="status" className="file-drop"><UploadSimpleIcon size={30}/>{t('dropFiles')}</div>}
       {error && <div className="notice" role="alert">{error}<IconButton icon={XIcon} label={t('closeWindow')} onClick={() => setError('')}/></div>}
     </div>

@@ -32,8 +32,33 @@ const zh:typeof en = {
   mixed:'混合换行符',line:'行',column:'列',
 };
 
+type Position={line:number;character:number};
+type CodeRange={start:Position;end:Position};
+type Definition={path:string;range:CodeRange};
+type Analysis={
+  definitions:Definition[];
+  diagnostics:{range:CodeRange;message:string;severity:number;code:number}[];
+  truncated:boolean;
+};
+function selectRange(field:HTMLTextAreaElement,range:CodeRange) {
+  function index(position:Position) {
+    let begin=0;
+    for(let line=0;line<position.line;line++){
+      const newline=field.value.indexOf('\n',begin);
+      if(newline<0)return field.value.length;
+      begin=newline+1;
+    }
+    return begin+position.character;
+  }
+  field.focus({preventScroll:true});
+  field.setSelectionRange(index(range.start),index(range.end));
+  const lineHeight=parseFloat(getComputedStyle(field).lineHeight)||20;
+  field.scrollTop=Math.max(0,range.start.line*lineHeight-field.clientHeight/3);
+  field.scrollLeft=Math.max(0,range.start.character*lineHeight*.43-field.clientWidth/2);
+}
 type Props = {
-  editor?:EditorService; path:string; lang?:string; active?:boolean;
+  initialRange?:CodeRange; depth?:number;
+  editor?:EditorService; path:string; lang?:string; active?:boolean; initialDraft?:string;
   onClose():void; onSaved?(path:string):void;
 };
 type Question = 'close'|'reload'|'revert';
@@ -46,7 +71,7 @@ function errorText(error:unknown,labels:typeof en,issue:EditorIssue) {
 
 /** Pin the displayed document and draft to the opening session. The editor
  * stays mounted while the overlay is hidden so toggling it does not lose work. */
-export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:Props) {
+export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved,initialDraft,initialRange,depth=0}:Props) {
   const ui=lang.toLowerCase().startsWith('zh') ? zh : en;
   const [document,setDocument]=useState<EditorDocument>();
   const [text,setText]=useState('');
@@ -64,6 +89,12 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
   const latest=useRef(editor);
   latest.current=editor;
   const sessionId=editor?.sessionId;
+  const chinese=ui===zh;
+  const analysisJob=useRef<AbortController|null>(null);
+  const [analysis,setAnalysis]=useState<Analysis>();
+  const [note,setNote]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [target,setTarget]=useState<Definition>();
   const dirty=text!==baseline;
   const switched=!!document && (document.sessionId!==sessionId || document.path!==path);
   const locked=state==='saving';
@@ -73,6 +104,52 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
   const readOnly=!service?.canDownload;
   const displayPath=document?.absolutePath ?? path;
   const name=displayPath.split(/[\\/]/).pop() || ui.title;
+
+  const canAnalyze=/\.[cm]?[jt]sx?$/i.test(displayPath) && !!document && !switched;
+  const clearAnalysis=()=>{
+    analysisJob.current?.abort();
+    setBusy(false);setNote('');setAnalysis(undefined);
+  };
+  useEffect(()=>{
+    clearAnalysis();
+    return ()=>analysisJob.current?.abort();
+  },[document,text,sessionId,active]);
+  useEffect(()=>{
+    if(initialRange && state==='ready' && field.current && !refresh)selectRange(field.current,initialRange);
+  },[initialRange,state,refresh]);
+  function follow(definition:Definition) {
+    const key=(v:string)=>v.replace(/\\/g,'/').toLowerCase();
+    if(key(definition.path)===key(displayPath) && field.current)selectRange(field.current,definition.range);
+    else if(depth<4)setTarget(definition);
+    else setNote(chinese?'请先关闭一个定义窗口。':'Close a definition window first.');
+  }
+  async function analyze(definition:boolean) {
+    if(!canAnalyze || locked || question || !field.current || !sessionId || busy)return;
+    const before=field.current.value.slice(0,field.current.selectionStart);
+    const position=definition?{line:before.split('\n').length-1,character:before.length-1-before.lastIndexOf('\n')}:undefined;
+    clearAnalysis();
+    const job=analysisJob.current=new AbortController();
+    setBusy(true);
+    try {
+      const response=await fetch('/api/claude.intelligence',{
+        method:'POST',mode:'same-origin',redirect:'error',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},signal:AbortSignal.any([job.signal,AbortSignal.timeout(16000)]),
+        body:JSON.stringify({sessionId,path:displayPath,text,position,method:definition?'textDocument/definition':'textDocument/diagnostic'}),
+      });
+      const payload=await response.json();
+      if(job.signal.aborted)return;
+      if(!response.ok || !payload.ok)throw Error(payload.error?.message);
+      const result:Analysis=payload.value;
+      if(definition && result.definitions.length===1){follow(result.definitions[0]);return;}
+      setAnalysis(result);
+      if(!result.diagnostics.length && !result.definitions.length && !result.truncated) {
+        setNote(definition?(chinese?'未找到工作区内的定义。':'No definition in this workspace.'):(chinese?'当前文件未发现问题。':'No issues in this file.'));
+      }
+    } catch(error) {
+      if(!job.signal.aborted)setNote(chinese && error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)?error.message:
+        chinese?'无法分析当前文件，请检查工作区和文件大小。':'Analysis unavailable. Check the local workspace and 1 MiB file limit.');
+    } finally {if(!job.signal.aborted)setBusy(false);}
+  }
 
   // Only a new identity or explicit refresh starts another read. A fresh
   // service wrapper on a streaming frame must not replace a dirty buffer.
@@ -87,7 +164,9 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
     void service.read(path,job.signal).then(value=>{
       if(job.signal.aborted) return;
       owner.current=service;
-      setDocument(value);setText(value.text);setBaseline(value.text);
+      // History can seed a draft once. Conflict checks and Revert always use the live disk version.
+      const draft=initialDraft!==undefined && refresh===0 ? initialDraft.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n') : value.text;
+      setDocument(value);setText(draft);setBaseline(value.text);
     }).catch(error=>{if(!job.signal.aborted)setFailure(error);})
       .finally(()=>{if(!job.signal.aborted)setState('ready');});
     return ()=>job.abort();
@@ -100,8 +179,8 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
     return ()=>window.removeEventListener('beforeunload',warn);
   },[dirty]);
   useEffect(()=>{
-    if(document && active && !question && !locked) field.current?.focus({preventScroll:true});
-  },[document,active,question,locked]);
+    if(document && active && !question && !locked && !target) field.current?.focus({preventScroll:true});
+  },[document,active,question,locked,target]);
 
   function perform(action:Question) {
     setQuestion(undefined);
@@ -138,6 +217,11 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
   }
   function keyboard(event:KeyboardEvent) {
     if(event.nativeEvent.isComposing) return;
+    if(event.key==='F12' && canAnalyze) {
+      event.preventDefault();event.stopPropagation();
+      if(!event.repeat)void analyze(true);
+      return;
+    }
     if(event.key==='Escape') return; // Dialog handles the active confirmation first.
     event.stopPropagation();
     if((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s') {
@@ -160,6 +244,12 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
         {dirty && <span className="editor-dirty">{ui.dirty}</span>}
         <IconButton icon={XIcon} label={ui.close} disabled={locked} onClick={()=>ask('close')}/>
       </header>
+      {canAnalyze && <div className="editor-codebar">
+        <button type="button" className="soft-button" disabled={busy||locked||!!question} onClick={()=>void analyze(true)}>{chinese?'转到定义':'Go to definition'} <kbd>F12</kbd></button>
+        <button type="button" className="soft-button" disabled={busy||locked||!!question} onClick={()=>void analyze(false)}>{chinese?'检查代码':'Diagnostics'}</button>
+        <span className="truncate" role="status">{busy?(chinese?'分析中…':'Analyzing…'):analysis?.diagnostics.length?(chinese?'问题数量 ':'Issues ')+analysis.diagnostics.length:'TS / JS'}</span>
+        {(note||analysis||busy) && <IconButton icon={XIcon} size={14} label={ui.close} onClick={clearAnalysis}/>}
+      </div>}
       {state==='loading' ? <div className="editor-loading" role="status"><span>{ui.loading}</span><i/><i/><i/><i/></div>
         : document ? <textarea ref={field} className="editor-source" aria-label={ui.input} value={text} wrap="off" autoCorrect="off" autoCapitalize="off"
           placeholder={ui.empty} spellCheck={false} readOnly={locked || readOnly || !!question} onChange={event=>{
@@ -173,6 +263,18 @@ export function FileEditor({editor,path,lang='en',active=true,onClose,onSaved}:P
           }}/> : <div className="editor-empty"><FileTextIcon size={32} aria-hidden/>
             <p role="alert">{errorText(failure,ui,'read')}</p>
             <button type="button" className="soft-button" onClick={()=>ask('reload')}><ArrowClockwiseIcon/>{ui.retry}</button></div>}
+      {canAnalyze && (analysis||note) && <div className="editor-problems" aria-live="polite">
+        {note && <p>{note}</p>}
+        {analysis?.truncated && <p>{chinese?'已达到分析上限或项目配置不完整，仅显示部分结果。':'Partial results due to project settings or resource limits.'}</p>}
+        {analysis?.diagnostics.map((item,i)=><button type="button" key={i} disabled={!!question} onClick={()=>field.current && selectRange(field.current,item.range)}>
+          <b data-severity={item.severity}>TS{item.code} · {item.range.start.line+1},{item.range.start.character+1}</b><span>{item.message}</span>
+        </button>)}
+        {analysis?.definitions.map((item,i)=><button type="button" key={i} disabled={!!question || locked} onClick={()=>follow(item)}>
+          <b>{item.range.start.line+1},{item.range.start.character+1}</b><span>{item.path}</span>
+        </button>)}
+      </div>}
+      {target && <FileEditor editor={editor} path={target.path} lang={lang} initialRange={target.range} depth={depth+1} active={active} onSaved={onSaved}
+        onClose={()=>{setTarget(undefined);field.current?.focus();}}/>}
       {document && <div className="editor-info"><span>{ui.line} {caret.line} · {ui.column} {caret.column}</span>
         <span>UTF-8{document.bom?' BOM':''} · {eol}</span></div>}
       {document && <div className="editor-status" aria-live="polite">

@@ -31,6 +31,7 @@ declare module '@deepseek-ai/cordis' {
     tools: {
       register(tool: ToolDefinition): () => void;
       guard(guard: (exec: ToolExecution) => string | undefined): () => void;
+      getAll?(): readonly ToolDefinition[];
     };
   }
 

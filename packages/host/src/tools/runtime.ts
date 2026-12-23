@@ -17,6 +17,11 @@ export interface FsInfo {
   readonly size?: number;
 }
 
+export interface FsDirEntry {
+  readonly name: string;
+  readonly type: 'file' | 'directory' | 'other';
+}
+
 export interface FsEditOutcome {
   readonly version: string;
   readonly before: string;
@@ -30,6 +35,7 @@ export interface DshFilesystem {
   contains(parent: FsTarget, child: FsTarget): boolean;
   processPath?(target: FsTarget): string;
   stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;
+  listDir?(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;
   readText(target: FsTarget, signal?: AbortSignal): Promise<string>;
   streamText?(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;
   editText(
@@ -127,6 +133,17 @@ export async function checkWriteTarget(fs: DshFilesystem, target: FsTarget, poli
   throw new Error('Edit refused: file outside the writable workspace');
 }
 
+/** Read-only operations still stay inside the DSH session's readable workspace. */
+export async function checkReadTarget(fs: DshFilesystem, target: FsTarget, policy: SandboxExecutionPolicy, signal: AbortSignal) {
+  if (policy.mode === 'danger-full-access') return;
+  for (const rootPath of [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])]) {
+    signal.throwIfAborted();
+    const root = await fs.resolve(rootPath, { signal });
+    if (target.targetKey === root.targetKey || fs.contains(root, target)) return;
+  }
+  throw new Error('Read refused: file outside the readable workspace');
+}
+
 export function requireObject(value: unknown, toolName: string): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError(`${toolName}: arguments must be an object`);
@@ -164,70 +181,72 @@ export async function readLineWindow(
   exec: ToolExecutionContext,
   offset: number,
   limit: number,
-): Promise<{ text: string; totalLines: number; shown: number }> {
-  const stream = fs.streamText === undefined
-    ? undefined
-    : await fs.streamText(target, exec.signal);
-  if (stream === undefined) {
-    const maxFallbackBytes = 4 * 1024 * 1024;
-    if (info.size !== undefined && info.size > maxFallbackBytes) {
-      throw new Error(`cannot read "${target.displayPath}": the DSH filesystem backend has no streaming reader for this large file`);
-    }
-    const content = await fs.readText(target, exec.signal);
-    const lines = content.split(/\r?\n/);
-    if (lines.at(-1) === '') lines.pop();
-    return renderWindow(lines, target.displayPath, offset, limit);
+  around?: string,
+): Promise<{ text: string; totalLines?: number; shown: number }> {
+  const stream = await fs.streamText?.(target, exec.signal);
+  if (!stream && info.size !== undefined && info.size > 4 * 1024 * 1024) {
+    throw new Error('Large file requires a streaming DSH reader');
   }
-
+  const chunks = stream ?? [await fs.readText(target, exec.signal)];
   const selected: string[] = [];
-  let totalLines = 0;
-  let current = '';
-  let lineTruncated = false;
-  const maxLineLength = 2000;
-  const acceptLine = (): void => {
-    totalLines += 1;
-    if (totalLines >= offset && totalLines < offset + limit) {
-      selected.push(`${totalLines}\t${current.replace(/\r$/, '')}${lineTruncated ? '… [line truncated]' : ''}`);
+  // Keep only a few preceding lines while scanning. Never observe a version
+  // when the requested fragment did not occur in the visible line prefixes.
+  const preceding: string[] = [];
+  const context = Math.min(4, Math.floor((limit - 1) / 2));
+  let found = around === undefined, first = offset;
+  let count = 0, length = 0, current = '', truncated = false, more = false;
+  function finishLine() {
+    count++;
+    if (count >= offset) {
+      const head = current.replace(/\r$/, '').replace(/[\ud800-\udbff]$/, '');
+      const line = String(count) + '\t' + head + (truncated ? '… [line truncated]' : '');
+      if (!found) {
+        if (!head.includes(around!)) {
+          if (context) {
+            if (preceding.length === context) preceding.shift();
+            preceding.push(line);
+          }
+          current = '';
+          truncated = false;
+          return;
+        }
+        found = true;
+        first = count - preceding.length;
+        for (const item of preceding) { selected.push(item); length += item.length + 1; }
+      }
+      if (length + line.length + 1 > 24000) { more = true; return; }
+      selected.push(line);
+      length += line.length + 1;
     }
     current = '';
-    lineTruncated = false;
-  };
+    truncated = false;
+  }
 
-  for await (const chunk of stream) {
+  // Reading the first line of the next page is unnecessary. Once any more
+  // text exists, give the next line number and close the provider's iterator.
+  outer: for await (const chunk of chunks) {
     exec.signal.throwIfAborted();
-    for (const char of chunk) {
-      if (char === '\n') {
-        acceptLine();
-      } else {
-        if (current.length < maxLineLength) current += char;
-        else lineTruncated = true;
-      }
+    for (let start = 0; start < chunk.length;) {
+      if (selected.length === limit) { more = true; break outer; }
+      const newline = chunk.indexOf('\n', start);
+      const end = newline < 0 ? chunk.length : newline;
+      const available = 2000 - current.length;
+      if (end - start > available) truncated = true;
+      if (end > start) current += chunk.slice(start, Math.min(end, start + available));
+      if (newline < 0) break;
+      finishLine();
+      if (more) break outer;
+      start = end + 1;
     }
   }
-  if (current.length > 0 || lineTruncated) acceptLine();
-  const shown = selected.length;
-  const lines = selected.join('\n');
-  const endLine = shown === 0 ? offset - 1 : Math.min(totalLines, offset + shown - 1);
-  const footer = endLine < totalLines
-    ? `(Showing lines ${offset}-${endLine} of ${totalLines}. Use offset=${endLine + 1} to continue.)`
-    : `(End of file - total ${totalLines} lines)`;
-  return {
-    text: `// ${target.displayPath}\n${lines}${lines.length > 0 ? '\n' : ''}${footer}`,
-    totalLines,
-    shown,
+  if (!more && (current || truncated)) finishLine();
+  if (!found) return {
+    text: '// ' + target.displayPath + '\nNo literal match in the first 2000 characters of each line from line ' + offset + '.',
+    shown: 0, totalLines: count,
   };
-}
-
-function renderWindow(lines: string[], path: string, offset: number, limit: number) {
-  const selected = lines.slice(offset - 1, offset - 1 + limit).map((line, index) => {
-    const clipped = line.length > 2000 ? `${line.slice(0, 2000)}… [line truncated]` : line;
-    return `${offset + index}\t${clipped}`;
-  });
-  const totalLines = lines.length;
-  const endLine = selected.length === 0 ? offset - 1 : Math.min(totalLines, offset + selected.length - 1);
-  const footer = endLine < totalLines
-    ? `(Showing lines ${offset}-${endLine} of ${totalLines}. Use offset=${endLine + 1} to continue.)`
-    : `(End of file - total ${totalLines} lines)`;
-  const body = selected.join('\n');
-  return { text: `// ${path}\n${body}${body.length > 0 ? '\n' : ''}${footer}`, totalLines, shown: selected.length };
+  const shown = selected.length;
+  const footer = more
+    ? '(Showing lines ' + first + '-' + (first + shown - 1) + '. Use offset=' + (first + shown) + ' to continue.)'
+    : '(End of file - total ' + count + ' lines)';
+  return { text: ['// ' + target.displayPath, ...selected, footer].join('\n'), totalLines: more ? undefined : count, shown };
 }

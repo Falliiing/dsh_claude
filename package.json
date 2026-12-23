@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/claude-code",
-  "version": "0.6.4",
+  "version": "0.7.1",
   "description": "dsh_claude：DSH 的 Claude 风格桌面工作区插件，提供独立的 Chat、Code、项目导航和本地偏好设置。",
   "type": "module",
   "private": true,
@@ -16,6 +16,7 @@
     "packages/host/dist/**/*.js",
     "packages/host/cordis.patch.yml",
     "client.js",
+    "client.js.map",
     "src/claude.svg",
     "locale",
     "licenses",
@@ -55,10 +56,7 @@
     "build:ts": "node node_modules/typescript-host/bin/tsc -p packages/shared && node node_modules/typescript-host/bin/tsc -p packages/host",
     "build:client": "npm run build:plugin",
     "bundle": "node scripts/bundle.mjs",
-    "build": "npm run build:native && npm run build:ts && npm run build:client && npm run bundle",
-    "test:native": "node scripts/smoke.mjs",
-    "test:host": "node --test scripts/*.test.mjs",
-    "test:all": "npm run test:native && npm run test:host"
+    "build": "npm run build:native && npm run build:ts && npm run build:client && npm run bundle"
   },
   "devDependencies": {
     "@dsh-external/cc-shared": "file:packages/shared",

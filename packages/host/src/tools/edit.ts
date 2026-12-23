@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
 import { SessionStateStore } from '../state.js';
+import { rememberEdit } from '../history.js';
+import { editIntent, readMatch } from '../nativeEdit.js';
 import {
   checkWriteTarget,
   fileCallContext,
@@ -17,8 +19,33 @@ function splitLines(value: string): string[] {
   return lines;
 }
 
-/** Count the minimal line-based edit between the actual file snapshots. */
-function countLineChanges(before: string, after: string): { added: number; removed: number } {
+type LineChanges = { added: number; removed: number; approximate?: boolean };
+function lineCount(text: string) {
+  let count = 0, start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (ch !== 10 && ch !== 13) continue;
+    if (ch === 13 && text.charCodeAt(i + 1) === 10) i++;
+    count++; start = i + 1;
+  }
+  return count + Number(start < text.length);
+}
+
+/** Bound memory for minified files and time for wholesale replacements. */
+function countLineChanges(before: string, after: string): LineChanges {
+  if (before.length + after.length > 1024 * 1024) {
+    let start = 0, prefix = 0;
+    while (start < before.length && before[start] === after[start]) {
+      if (before[start] === '\n') prefix = start + 1;
+      start++;
+    }
+    let a = before.length, b = after.length, endA = a, endB = b;
+    while (a > start && b > start && before[a - 1] === after[b - 1]) {
+      if (before[a - 1] === '\n') { endA = a; endB = b; }
+      a--; b--;
+    }
+    return { added: lineCount(after.slice(prefix, endB)), removed: lineCount(before.slice(prefix, endA)), approximate: true };
+  }
   const oldLines = splitLines(before);
   const newLines = splitLines(after);
   let oldStart = 0;
@@ -41,9 +68,12 @@ function countLineChanges(before: string, after: string): { added: number; remov
 
   // Myers' algorithm: d is the minimal number of inserted plus deleted lines.
   // Together with the line-count delta, that determines each side's total without a backtrack matrix.
-  const max = oldCount + newCount;
+  const max = Math.min(oldCount + newCount, 768);
+  const estimate = { added: newCount, removed: oldCount, approximate: true };
+  if (Math.abs(oldCount - newCount) > max) return estimate;
+  let budget = 1000000;
   const offset = max;
-  const furthest = new Array<number>(2 * max + 2).fill(-1);
+  const furthest = new Int32Array(2 * max + 2).fill(-1);
   furthest[offset + 1] = 0;
   for (let d = 0; d <= max; d++) {
     for (let diagonal = -d; diagonal <= d; diagonal += 2) {
@@ -53,6 +83,7 @@ function countLineChanges(before: string, after: string): { added: number; remov
         : furthest[index - 1] + 1;
       let y = x - diagonal;
       while (x < oldCount && y < newCount && oldLines[oldStart + x] === newLines[newStart + y]) {
+        if (--budget < 0) return estimate;
         x++;
         y++;
       }
@@ -62,13 +93,13 @@ function countLineChanges(before: string, after: string): { added: number; remov
       }
     }
   }
-  throw new Error('Edit: failed to calculate line changes');
+  return estimate;
 }
 
 export function createEditTool(ctx: Context, state: SessionStateStore): ToolDefinition {
   return {
     name: 'Edit',
-    description: 'Replace a literal string in a file. Read the file first; one match is required unless replaceAll is true.',
+    description: 'Replace a literal string in a file. The replacement must match once unless replaceAll is true. A prior Read is optional.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -88,15 +119,16 @@ export function createEditTool(ctx: Context, state: SessionStateStore): ToolDefi
           path: { type: 'string' },
           added: { type: 'integer' },
           removed: { type: 'integer' },
+          approximate: { type: 'boolean' },
         },
         required: ['path', 'added', 'removed'],
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Updated ${value.path} (+${value.added}, -${value.removed}).`,
+        text: (value.approximate ? 'Estimated changed lines. ' : '') + `Updated ${value.path} (+${value.added}, -${value.removed}).`,
       }],
     },
-    async execute(rawArgs: unknown, rawExec): Promise<{ path: string; added: number; removed: number }> {
+    async execute(rawArgs: unknown, rawExec): Promise<{ path: string } & LineChanges> {
       const args = requireObject(rawArgs, 'Edit');
       const filePath = requireString(args, 'filePath', 'Edit');
       const oldStr = args.oldStr;
@@ -114,29 +146,27 @@ export function createEditTool(ctx: Context, state: SessionStateStore): ToolDefi
       exec.signal.throwIfAborted();
       const { fs, session, cwd } = fileCallContext(ctx, exec);
       const target = await fs.resolve(filePath, { cwd, signal: exec.signal });
-      const observedVersion = state.readVersion(session.id, target.targetKey);
-      if (observedVersion === undefined) {
-        throw new Error(`cannot modify "${target.displayPath}": file has not been read — read it, then retry`);
-      }
-
-      const info = await fs.stat(target, exec.signal);
-      if (info === undefined || info.type !== 'file') {
-        throw new Error(`cannot modify "${target.displayPath}": file is no longer available — read it again`);
-      }
-      if (info.version !== observedVersion) {
-        throw new Error(`cannot modify "${target.displayPath}": file changed since it was read — re-read it, then retry`);
-      }
-
-      // A missing DSH policy is a fail-closed condition; never perform a direct host write.
+      // Check authorization before probing the target. This keeps even stat
+      // and observation metadata inside the DSH writable boundary.
       const sandboxPolicy = resolveSandboxPolicy(ctx, session);
       await checkWriteTarget(fs, target, sandboxPolicy, exec.signal);
-      const intent = await ctx.waterfall(
-        'fs/edit-intent',
-        target,
-        exec,
-        () => undefined,
-      ) as { version: string } | undefined;
-      if (intent && intent.version !== observedVersion) throw new Error('Edit: stale file, read it again');
+      const info = await fs.stat(target, exec.signal);
+      if (info === undefined || info.type !== 'file') {
+        throw new Error(`cannot modify "${target.displayPath}": file is no longer available`);
+      }
+      // The host may already know about a read from another provider, or a
+      // confirmed absence. Never replace that observation with an unguarded stat.
+      const previous = state.readVersion(session.id, target.targetKey);
+      const intent = await editIntent(ctx, target, exec, session,
+        () => ctx.waterfall('fs/edit-intent', target, exec, () => undefined),
+        () => previous === undefined ? readMatch(fs, target, exec.signal, oldStr, info.version)
+          : Promise.resolve(previous === info.version ? previous : undefined));
+      const observedVersion = intent?.version ?? previous ?? info.version;
+      if (info.version !== observedVersion) {
+        throw new Error('Edit: file changed since the last read. Read a small window near the match (around if supported, or offset and limit), check the new content, then retry.');
+      }
+
+      exec.signal.throwIfAborted();
       const outcome = await fs.editText(
         target,
         { oldString: oldStr, newString: newStr, replaceAll: args.replaceAll === true },
@@ -146,6 +176,7 @@ export function createEditTool(ctx: Context, state: SessionStateStore): ToolDefi
       );
       exec.signal.throwIfAborted();
 
+      rememberEdit(ctx, session.id, { path: target.displayPath, before: outcome.before, after: outcome.after });
       state.recordRead(session.id, target.targetKey, outcome.version);
       ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec);
       return {
